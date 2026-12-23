@@ -166,7 +166,7 @@ class CallMonitorService : Service() {
         const val ACTION_STOP = "com.mypriority.app.action.STOP"
         const val EXTRA_NUMBER = "incoming_number"
         private const val TAG = "MyPriorityCall"
-        private const val CHANNEL_ID = "mypriority_monitor"
+        private const val CHANNEL_ID = "mypriority_monitor_v2"
         private const val NOTIFICATION_ID = 4101
         private const val PREFS = "mypriority_local"
         private const val KEY_ENABLED = "monitoring_enabled"
