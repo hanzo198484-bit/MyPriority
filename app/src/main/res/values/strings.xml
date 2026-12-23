@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MyPriority</string>
+    <string name="service_channel_name">MyPriority monitoring</string>
+    <string name="service_notification_title">MyPriority is active</string>
+    <string name="service_notification_text">Watching for calls from priority contacts</string>
+    <string name="alert_channel_name">Priority call alerts</string>
+</resources>
