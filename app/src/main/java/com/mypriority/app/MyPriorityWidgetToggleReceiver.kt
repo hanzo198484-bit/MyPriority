@@ -31,7 +31,6 @@ class MyPriorityWidgetToggleReceiver : BroadcastReceiver() {
             }
         }
         MyPriorityWidgetProvider.updateAll(context)
-        MyPriorityCompactWidgetProvider.updateAll(context)
     }
     companion object { const val ACTION_TOGGLE = "com.mypriority.app.action.WIDGET_DIRECT_TOGGLE" }
 }
