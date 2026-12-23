@@ -5,6 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
+    android:padding="3dp"
     android:background="@drawable/widget_background">
 
     <TextView
@@ -20,8 +21,8 @@
 
     <ImageView
         android:id="@+id/widget_toggle"
-        android:layout_width="82dp"
-        android:layout_height="82dp"
+        android:layout_width="88dp"
+        android:layout_height="88dp"
         android:padding="17dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_widget_power"
