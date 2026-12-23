@@ -24,10 +24,6 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/mypriority_widget_info" />
         </receiver>
-        <receiver android:name=".MyPriorityCompactWidgetProvider" android:label="MyPriority компактный" android:exported="true">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mypriority_compact_widget_info" />
-        </receiver>
         <receiver android:name=".MyPriorityWidgetToggleReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:enabled="true" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
