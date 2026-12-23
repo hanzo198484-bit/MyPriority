@@ -20,7 +20,7 @@ class MyPriorityWidgetProvider : AppWidgetProvider() {
         private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
             val enabled = context.getSharedPreferences("mypriority_local", Context.MODE_PRIVATE).getBoolean("monitoring_enabled", false)
             val views = RemoteViews(context.packageName, R.layout.widget_mypriority).apply {
-                setTextViewText(R.id.widget_state, if (enabled) "MyPriority активен" else "MyPriority выключен")
+                setTextViewText(R.id.widget_state, "MyPriority")
                 setImageViewResource(R.id.widget_toggle, if (enabled) R.drawable.ic_widget_power else R.drawable.ic_widget_power_off)
                 setInt(R.id.widget_toggle, "setBackgroundResource", if (enabled) R.drawable.widget_button_background else R.drawable.widget_button_background_off)
                 val intent = Intent(context, MyPriorityWidgetToggleReceiver::class.java).setAction(MyPriorityWidgetToggleReceiver.ACTION_TOGGLE)
