@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Color
@@ -67,6 +68,7 @@ class MainActivity : Activity() {
             text = "MyPriority включён"
             textSize = 17f
             setTextColor(WHITE)
+            applySwitchStyle(this)
             setPadding(0, dp(8), 0, dp(8))
             setOnCheckedChangeListener { _, checked ->
                 if (checked) enableMonitoring() else disableMonitoring()
@@ -97,6 +99,7 @@ class MainActivity : Activity() {
             text = "Оповещать о сообщениях"
             textSize = 15f
             setTextColor(WHITE)
+            applySwitchStyle(this)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(KEY_SMS_ENABLED, checked).apply()
                 if (checked) openNotificationAccess()
@@ -276,6 +279,18 @@ class MainActivity : Activity() {
                 if (granted) "  ·  доступ есть" else "  ·  не настроено"
             setTextColor(if (granted) CYAN else MUTED)
         }
+    }
+
+    private fun applySwitchStyle(control: Switch) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf()
+        )
+        control.thumbTintList = ColorStateList(states, intArrayOf(CYAN, WHITE))
+        control.trackTintList = ColorStateList(
+            states,
+            intArrayOf(Color.argb(105, 66, 217, 232), Color.argb(90, 145, 161, 177))
+        )
     }
 
     private fun card() = LinearLayout(this).apply {
