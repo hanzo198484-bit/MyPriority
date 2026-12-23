@@ -103,8 +103,8 @@ class MainActivity : Activity() {
             }
         }
         messages.addView(smsSwitch)
-        messages.addView(label("Для сообщений Android нужен отдельный доступ к уведомлениям. Начинаем с SMS-приложения телефона.", 12, MUTED, false))
-        messages.addView(actionButton("Разрешить доступ к уведомлениям") { openNotificationAccess() }, marginTop(10))
+        messages.addView(label("Для приоритетных SMS MyPriority должен получать уведомления Android. При включении переключателя откроются настройки специального доступа.", 12, MUTED, false))
+        messages.addView(actionButton("Открыть настройки уведомлений") { openNotificationAccess() }, marginTop(10))
         root.addView(messages, marginTop(14))
 
         val contacts = card()
