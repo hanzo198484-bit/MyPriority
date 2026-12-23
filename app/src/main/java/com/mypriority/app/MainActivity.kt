@@ -128,7 +128,7 @@ class MainActivity : Activity() {
             }
         }
         telegram.addView(telegramSwitch)
-        telegram.addView(label("MyPriority запоминает чаты Telegram после получения их уведомлений. Включите только нужные чаты ниже. Новые чаты сначала появятся здесь и не будут оповещаться автоматически.", 12, MUTED, false))
+        telegram.addView(label("MyPriority добавляет чаты Telegram из уведомлений, даже если текст сообщения скрыт. Выберите нужные чаты ниже: новые чаты по умолчанию не получают приоритетный сигнал.", 12, MUTED, false))
         telegramChatsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         telegram.addView(telegramChatsBox, marginTop(8))
         root.addView(telegram, marginTop(14))
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
         updatePermissionRow("dnd_access", "Обход «Не беспокоить»", dndGranted)
         val listeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
         val notificationGranted = listeners.contains(packageName)
-        updatePermissionRow("notification_access", "Уведомления для приоритетных SMS", notificationGranted)
+        updatePermissionRow("notification_access", "Уведомления для SMS и Telegram", notificationGranted)
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -357,7 +357,7 @@ class MainActivity : Activity() {
             (0 until array.length()).map { array.optString(it) }.toMutableSet()
         } catch (_: Exception) { mutableSetOf<String>() }
         if (known.isEmpty()) {
-            telegramChatsBox.addView(label("Пока чатов нет. После первого уведомления Telegram чат появится в этом списке.", 12, MUTED, false))
+            telegramChatsBox.addView(label("Пока чатов нет. Разрешите MyPriority доступ к уведомлениям и дождитесь уведомления Telegram. Уже активные уведомления тоже будут импортированы.", 12, MUTED, false))
             return
         }
         known.sorted().forEach { chat ->
