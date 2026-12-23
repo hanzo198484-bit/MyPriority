@@ -135,9 +135,8 @@ class MainActivity : Activity() {
             }
         }
         telegram.addView(telegramSwitch)
-        telegram.addView(label("Подключите свой аккаунт Telegram, чтобы MyPriority загрузил уже существующие личные чаты, группы и каналы. Авторизация проходит напрямую через Telegram, а данные сессии хранятся локально на телефоне.", 12, MUTED, false))
+        telegram.addView(label("Подключите свой аккаунт Telegram: введите номер телефона и код подтверждения. Настройка API уже встроена в приложение. Сессия хранится локально на телефоне.", 12, MUTED, false))
         telegram.addView(actionButton("Подключить Telegram") { connectTelegram() }, marginTop(10))
-        telegram.addView(actionButton("Изменить API-данные") { showTelegramCredentialsDialog() }, marginTop(8))
         telegram.addView(actionButton("Продолжить вход / синхронизировать") { continueTelegramAuth() }, marginTop(8))
         telegramStatus = label("", 12, CYAN, false).apply { setPadding(0, dp(9), 0, dp(2)) }
         telegram.addView(telegramStatus)
@@ -363,7 +362,7 @@ class MainActivity : Activity() {
         val authState = prefs.getString(KEY_TELEGRAM_AUTH_STATE, "not_configured").orEmpty()
         val syncState = prefs.getString(KEY_TELEGRAM_SYNC_STATUS, "idle").orEmpty()
         telegramStatus.text = when (authState) {
-            "not_configured" -> "Telegram ещё не подключён."
+            "not_configured" -> "Telegram пока не настроен в этой сборке. Разработчику нужно добавить общие API-данные приложения."
             "initializing" -> "Подключаемся к Telegram…"
             "wait_phone" -> "Telegram готов. Нажмите «Продолжить вход» и введите номер телефона."
             "wait_code" -> "Ожидается код подтверждения Telegram."
@@ -440,58 +439,19 @@ class MainActivity : Activity() {
     }
 
     private fun connectTelegram() {
-        val apiId = prefs.getInt(KEY_TELEGRAM_API_ID, 0)
-        val encryptedHash = prefs.getString(KEY_TELEGRAM_API_HASH, null).orEmpty()
-        val credentialsReady = try {
-            apiId > 0 && encryptedHash.isNotBlank() && TelegramSecretStore.decrypt(encryptedHash).isNotBlank()
-        } catch (_: Exception) { false }
+        val hasBuiltInCredentials = BuildConfig.TELEGRAM_API_ID > 0 &&
+            BuildConfig.TELEGRAM_API_HASH.matches(Regex("[0-9a-fA-F]{32}"))
+        val hasLegacyCredentials = prefs.getInt(KEY_TELEGRAM_API_ID, 0) > 0 &&
+            prefs.getString(KEY_TELEGRAM_API_HASH, null).orEmpty().isNotBlank()
 
-        if (credentialsReady) {
-            TelegramClientManager.get(this).startIfConfigured()
-            Toast.makeText(this, "Подключаем Telegram. Затем нажмите «Продолжить вход».", Toast.LENGTH_LONG).show()
+        if (!hasBuiltInCredentials && !hasLegacyCredentials) {
+            Toast.makeText(this, "Telegram ещё не настроен разработчиком. Установите сборку с подключённым Telegram API.", Toast.LENGTH_LONG).show()
             renderTelegramChats()
-        } else {
-            showTelegramCredentialsDialog()
+            return
         }
-    }
-
-    private fun showTelegramCredentialsDialog() {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-        }
-        panel.addView(label("Получите api_id и api_hash на my.telegram.org → API development tools. Это ключи приложения, а не пароль вашего Telegram-аккаунта.", 13, MUTED, false))
-        val idInput = EditText(this).apply {
-            hint = "api_id"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setSingleLine(true)
-            prefs.getInt(KEY_TELEGRAM_API_ID, 0).takeIf { it > 0 }?.let { setText(it.toString()) }
-        }
-        val hashInput = EditText(this).apply {
-            hint = "api_hash"
-            inputType = InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-        }
-        panel.addView(idInput, marginTop(10))
-        panel.addView(hashInput, marginTop(4))
-        AlertDialog.Builder(this)
-            .setTitle("Настройка Telegram API")
-            .setView(panel)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить") { _, _ ->
-                val id = idInput.text.toString().trim().toIntOrNull()
-                val hash = hashInput.text.toString().trim()
-                if (id == null || id <= 0 || hash.isBlank()) {
-                    Toast.makeText(this, "Проверьте api_id и api_hash", Toast.LENGTH_LONG).show()
-                    return@setPositiveButton
-                }
-                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id)
-                    .putString(KEY_TELEGRAM_API_HASH, TelegramSecretStore.encrypt(hash)).apply()
-                TelegramClientManager.get(this).startIfConfigured()
-                renderTelegramChats()
-                Toast.makeText(this, "Данные сохранены. Подождите подключения и продолжите вход.", Toast.LENGTH_LONG).show()
-            }
-            .show()
+        TelegramClientManager.get(this).startIfConfigured()
+        Toast.makeText(this, "Подключаем Telegram. Затем нажмите «Продолжить вход».", Toast.LENGTH_LONG).show()
+        renderTelegramChats()
     }
 
     private fun continueTelegramAuth() {
@@ -615,8 +575,6 @@ class MainActivity : Activity() {
         private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHAT_IDS = "enabled_telegram_chat_ids"
         private const val KEY_TELEGRAM_CHAT_RECORDS = "telegram_chat_records"
-        private const val KEY_TELEGRAM_API_ID = "telegram_api_id"
-        private const val KEY_TELEGRAM_API_HASH = "telegram_api_hash"
         private const val KEY_TELEGRAM_AUTH_STATE = "telegram_auth_state"
         private const val KEY_TELEGRAM_SYNC_STATUS = "telegram_sync_status"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
