@@ -251,8 +251,8 @@ class MainActivity : Activity() {
         else all.forEach { contact ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(11), dp(12), dp(11))
-                background = rounded(CARD_INNER, 14)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = rounded(CARD_INNER, 14, STROKE)
                 setOnLongClickListener {
                     store.remove(contact.number); renderContacts()
                     Toast.makeText(this@MainActivity, "Контакт удалён", Toast.LENGTH_SHORT).show()
@@ -260,9 +260,9 @@ class MainActivity : Activity() {
                 }
             }
             row.addView(label(contact.name, 15, WHITE, true))
-            row.addView(label(contact.number, 12, MUTED, false))
-            row.addView(label("Удерживайте, чтобы удалить", 10, CYAN, false))
-            contactsBox.addView(row, marginTop(7))
+            row.addView(label(contact.number, 12, MUTED, false), marginTop(3))
+            row.addView(label("Удерживайте карточку для удаления", 10, CYAN, false), marginTop(7))
+            contactsBox.addView(row, marginTop(8))
         }
     }
 
