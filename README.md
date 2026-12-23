@@ -22,13 +22,13 @@ The repository contains an Android prototype with the following implemented foun
 - Quiet, low-importance foreground-service notification using a custom monochrome icon
 - GitHub Actions build workflow and basic phone-number matching tests
 
-SMS alerts require the user to enable Android Notification Access for MyPriority and turn on the SMS switch in the app. Notification formats vary by device and SMS app; sender matching must be validated on real devices. At this stage the listener intentionally does not inspect notifications from unrelated messaging apps.
+SMS alerts require the user to enable Android Notification Access for MyPriority and turn on the SMS switch in the app. Notification formats vary by device and SMS app; sender matching must be validated on real devices. The listener also handles selected Telegram chats when Telegram account synchronization has been configured in the build.
 
 ## Important Android limitations
 
 Phone-number availability in telephony broadcasts varies by Android version, permissions, carrier, and device firmware. Access to call-log data may be restricted by Android installation and distribution policies. DND override requires the user to grant Notification Policy Access in system settings. Without that access, MyPriority cannot guarantee that a priority alert will sound through every DND configuration.
 
-The current SMS implementation supports common SMS notification packages. Telegram, WhatsApp, MAX, VK Messenger, per-contact profiles, schedules, widget controls, and per-contact sounds remain future work. Android requires an ongoing foreground-service notification while the call monitor runs; MyPriority keeps it silent and minimal, but the system may still show it.
+The current implementation supports common SMS notification packages and Telegram cloud chats selected by the user. WhatsApp, MAX, VK Messenger, per-contact profiles, schedules, and per-contact sounds remain future work. Android requires an ongoing foreground-service notification while the call monitor runs; MyPriority keeps it silent and minimal, but the system may still show it.
 
 ## Build
 
