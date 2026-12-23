@@ -53,6 +53,7 @@ class CallMonitorService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         registerReceiver(phoneReceiver, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
+        getSharedPreferences("mypriority_local", MODE_PRIVATE).edit().putBoolean("monitoring_enabled", true).apply()
         Log.i(TAG, "Call monitor started")
     }
 
@@ -164,6 +165,7 @@ class CallMonitorService : Service() {
     override fun onDestroy() {
         restoreAudio()
         try { unregisterReceiver(phoneReceiver) } catch (_: Exception) { }
+        getSharedPreferences("mypriority_local", MODE_PRIVATE).edit().putBoolean("monitoring_enabled", false).apply()
         super.onDestroy()
     }
 
