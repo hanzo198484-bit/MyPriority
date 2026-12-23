@@ -11,6 +11,8 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
+        // The current target device is ARM64; avoid bundling unused native TDLib binaries.
+        ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
