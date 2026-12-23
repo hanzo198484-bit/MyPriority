@@ -289,8 +289,17 @@ class MainActivity : Activity() {
         setLineSpacing(dp(2).toFloat(), 1f)
     }
     private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text; isAllCaps = false; textSize = 14f; setTextColor(WHITE)
-        background = rounded(BUTTON, 14, CYAN); setOnClickListener { action() }
+        this.text = text
+        isAllCaps = false
+        textSize = 14f
+        setTextColor(WHITE)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(14), 0, dp(14), 0)
+        gravity = android.view.Gravity.CENTER
+        includeFontPadding = false
+        background = rounded(BUTTON, 14, CYAN)
+        setOnClickListener { action() }
     }
     private fun rounded(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); stroke?.let { setStroke(dp(1), it) }
