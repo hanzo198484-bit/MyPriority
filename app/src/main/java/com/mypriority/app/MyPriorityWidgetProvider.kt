@@ -25,17 +25,18 @@ class MyPriorityWidgetProvider : AppWidgetProvider() {
                 .getBoolean("monitoring_enabled", false)
             val views = RemoteViews(context.packageName, R.layout.widget_mypriority).apply {
                 setTextViewText(R.id.widget_state, if (enabled) "MyPriority активен" else "MyPriority выключен")
-                setImageViewResource(R.id.widget_toggle, R.drawable.ic_widget_power)
-                val intent = Intent(context, MainActivity::class.java).apply {
-                    action = MainActivity.ACTION_WIDGET_TOGGLE
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                setImageViewResource(R.id.widget_toggle, if (enabled) R.drawable.ic_widget_power else R.drawable.ic_widget_power_off)
+                setInt(R.id.widget_toggle, "setBackgroundResource",
+                    if (enabled) R.drawable.widget_button_background else R.drawable.widget_button_background_off)
+                val intent = Intent(context, MyPriorityWidgetToggleReceiver::class.java).apply {
+                    action = MyPriorityWidgetToggleReceiver.ACTION_TOGGLE
                 }
-                val pending = PendingIntent.getActivity(
+                val pending = PendingIntent.getBroadcast(
                     context, 7101, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 setOnClickPendingIntent(R.id.widget_toggle, pending)
-                setOnClickPendingIntent(R.id.widget_root, pending)
+                setOnClickPendingIntent(R.id.widget_root, null)
             }
             manager.updateAppWidget(id, views)
         }
