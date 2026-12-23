@@ -247,8 +247,19 @@ class MainActivity : Activity() {
         if (!::contactsBox.isInitialized) return
         contactsBox.removeAllViews()
         val all = store.all()
-        if (all.isEmpty()) contactsBox.addView(label("Пока список пуст", 13, MUTED, false).apply { setPadding(0, dp(12), 0, dp(4)) })
-        else all.forEach { contact ->
+        if (all.isEmpty()) {
+            val emptyState = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(CARD_INNER, 14, STROKE)
+            }
+            emptyState.addView(label("Пока нет приоритетных контактов", 13, WHITE, true))
+            emptyState.addView(
+                label("Добавьте контакт, чтобы он мог связаться с вами даже в тихом режиме.", 11, MUTED, false),
+                marginTop(5)
+            )
+            contactsBox.addView(emptyState, marginTop(4))
+        } else all.forEach { contact ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(13), dp(14), dp(13))
