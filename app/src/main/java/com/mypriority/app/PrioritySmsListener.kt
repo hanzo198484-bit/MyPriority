@@ -12,7 +12,6 @@ import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import android.provider.ContactsContract
 
 class PrioritySmsListener : NotificationListenerService() {
     private lateinit var audio: AudioManager
@@ -36,19 +35,24 @@ class PrioritySmsListener : NotificationListenerService() {
         if (!prefs.getBoolean(KEY_ENABLED, false) || !prefs.getBoolean(KEY_SMS_ENABLED, false)) return
         if (sbn.isOngoing || sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (sbn.packageName !in SMS_PACKAGES) return
-        val now = System.currentTimeMillis()
-        synchronized(seen) {
-            seen.entries.removeAll { now - it.value > DEDUPE_WINDOW_MS }
-            if (seen.containsKey(sbn.key)) return
-            seen[sbn.key] = now
-            while (seen.size > 80) seen.remove(seen.keys.first())
-        }
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-        if (title.isBlank() || (text.isBlank() && bigText.isBlank())) return
+        val message = bigText.ifBlank { text }
+        if (title.isBlank() || message.isBlank()) return
         if (!isPrioritySender(title)) return
+
+        // Messaging apps may repost one SMS under different notification keys.
+        // Deduplicate by sender + message content instead of the unstable notification key.
+        val fingerprint = sbn.packageName + "|" + title.lowercase() + "|" + message.trim().lowercase()
+        val now = System.currentTimeMillis()
+        synchronized(seen) {
+            seen.entries.removeAll { now - it.value > DEDUPE_WINDOW_MS }
+            if (seen.containsKey(fingerprint)) return
+            seen[fingerprint] = now
+            while (seen.size > 80) seen.remove(seen.keys.first())
+        }
         playPriorityAlert()
     }
 
@@ -121,7 +125,7 @@ class PrioritySmsListener : NotificationListenerService() {
         private const val KEY_SMS_ENABLED = "sms_enabled"
         private const val ALERT_VOLUME_PERCENT = 65
         private const val ALERT_DURATION_MS = 7_000L
-        private const val DEDUPE_WINDOW_MS = 15_000L
+        private const val DEDUPE_WINDOW_MS = 60_000L
         private val SMS_PACKAGES = setOf(
             "com.google.android.apps.messaging",
             "com.samsung.android.messaging",
