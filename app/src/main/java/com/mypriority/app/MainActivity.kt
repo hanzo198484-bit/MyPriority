@@ -37,6 +37,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = BG
         buildScreen()
         renderContacts()
+        if (intent?.action == ACTION_WIDGET_TOGGLE) toggleMonitoring()
     }
 
     override fun onResume() {
@@ -126,6 +127,7 @@ class MainActivity : Activity() {
             if (checked) openNotificationAccess()
         }
         updateStatus()
+        MyPriorityWidgetProvider.updateAll(this)
     }
 
     private fun updateStatus() {
@@ -155,6 +157,10 @@ class MainActivity : Activity() {
             else Toast.makeText(this, "Не все обязательные разрешения предоставлены.", Toast.LENGTH_LONG).show()
             syncControls()
         }
+    }
+
+    private fun toggleMonitoring() {
+        if (prefs.getBoolean(KEY_ENABLED, false)) disableMonitoring() else enableMonitoring()
     }
 
     private fun enableMonitoring() {
@@ -266,6 +272,7 @@ class MainActivity : Activity() {
         private const val PREFS = "mypriority_local"
         private const val KEY_ENABLED = "monitoring_enabled"
         private const val KEY_SMS_ENABLED = "sms_enabled"
+        const val ACTION_WIDGET_TOGGLE = "com.mypriority.app.action.WIDGET_TOGGLE"
         private const val REQUEST_PERMISSIONS = 100
         private const val PICK_CONTACT = 101
         private val BG = Color.rgb(9, 13, 19)
