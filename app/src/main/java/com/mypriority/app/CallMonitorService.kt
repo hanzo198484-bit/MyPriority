@@ -39,8 +39,7 @@ class CallMonitorService : Service() {
             val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
             when (state) {
                 TelephonyManager.EXTRA_STATE_RINGING -> onRinging(number)
-                TelephonyManager.EXTRA_STATE_IDLE -> restoreAudio()
-                TelephonyManager.EXTRA_STATE_OFFHOOK -> restoreAudio()
+                TelephonyManager.EXTRA_STATE_IDLE, TelephonyManager.EXTRA_STATE_OFFHOOK -> restoreAudio()
             }
         }
     }
@@ -52,18 +51,22 @@ class CallMonitorService : Service() {
         createChannels()
         restoreStaleOverride()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(NOTIFICATION_ID, notification)
         registerReceiver(phoneReceiver, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
-        getSharedPreferences("mypriority_local", MODE_PRIVATE).edit().putBoolean("monitoring_enabled", true).apply()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
         Log.i(TAG, "Call monitor started")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_STOP -> {
+                restoreAudio()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ACTION_RINGING -> onRinging(intent.getStringExtra(EXTRA_NUMBER))
             ACTION_IDLE, ACTION_OFFHOOK -> restoreAudio()
         }
@@ -71,8 +74,8 @@ class CallMonitorService : Service() {
     }
 
     private fun onRinging(number: String?) {
-        if (overriding) return
-        if (!ContactStore(this).contains(number)) return
+        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENABLED, false)) return
+        if (overriding || !ContactStore(this).contains(number)) return
         startPriorityAlert()
     }
 
@@ -82,103 +85,75 @@ class CallMonitorService : Service() {
             dndChanged = notifications.isNotificationPolicyAccessGranted
             originalDndFilter = if (dndChanged) notifications.currentInterruptionFilter else NotificationManager.INTERRUPTION_FILTER_ALL
             persistOverrideState(true, originalAlarmVolume, originalDndFilter, dndChanged)
-
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            val target = (max * DEFAULT_ALERT_VOLUME_PERCENT / 100).coerceIn(1, max)
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
-
-            if (dndChanged) {
-                notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-            }
-
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            if (uri == null) {
-                restoreAudio()
-                return
-            }
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, (max * DEFAULT_ALERT_VOLUME_PERCENT / 100).coerceIn(1, max), 0)
+            if (dndChanged) notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            if (uri == null) { restoreAudio(); return }
             ringtone = RingtoneManager.getRingtone(this, uri)?.apply {
-                audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
+                audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
                 if (Build.VERSION.SDK_INT >= 28) isLooping = true
                 play()
             }
             overriding = ringtone != null
-            if (overriding) safetyHandler.postDelayed(safetyRestore, MAX_ALERT_DURATION_MS)
-            else restoreAudio()
+            if (overriding) safetyHandler.postDelayed(safetyRestore, MAX_ALERT_DURATION_MS) else restoreAudio()
         } catch (e: Exception) {
-            Log.e(TAG, "Priority alert failed", e)
-            restoreAudio()
+            Log.e(TAG, "Priority alert failed", e); restoreAudio()
         }
     }
 
     private fun restoreAudio() {
         safetyHandler.removeCallbacks(safetyRestore)
-        if (!overriding && !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERRIDE_ACTIVE, false)) return
+        if (!overriding && !getSharedPreferences(AUDIO_PREFS, MODE_PRIVATE).getBoolean(KEY_OVERRIDE_ACTIVE, false)) return
         try {
-            ringtone?.let { if (it.isPlaying) it.stop() }
-            ringtone = null
+            ringtone?.let { if (it.isPlaying) it.stop() }; ringtone = null
             audio.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
-            if (dndChanged && notifications.isNotificationPolicyAccessGranted) {
-                notifications.setInterruptionFilter(originalDndFilter)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not fully restore audio state", e)
-        } finally {
-            overriding = false
-            dndChanged = false
+            if (dndChanged && notifications.isNotificationPolicyAccessGranted) notifications.setInterruptionFilter(originalDndFilter)
+        } catch (e: Exception) { Log.e(TAG, "Could not fully restore audio state", e) }
+        finally {
+            overriding = false; dndChanged = false
             persistOverrideState(false, 0, NotificationManager.INTERRUPTION_FILTER_ALL, false)
         }
     }
 
     private fun restoreStaleOverride() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val prefs = getSharedPreferences(AUDIO_PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_OVERRIDE_ACTIVE, false)) return
         try {
             audio.setStreamVolume(AudioManager.STREAM_ALARM, prefs.getInt(KEY_ORIGINAL_ALARM, 0), 0)
-            if (prefs.getBoolean(KEY_DND_CHANGED, false) && notifications.isNotificationPolicyAccessGranted) {
+            if (prefs.getBoolean(KEY_DND_CHANGED, false) && notifications.isNotificationPolicyAccessGranted)
                 notifications.setInterruptionFilter(prefs.getInt(KEY_ORIGINAL_DND, NotificationManager.INTERRUPTION_FILTER_ALL))
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Stale audio state could not be restored", e)
-        } finally {
-            prefs.edit()
-                .putBoolean(KEY_OVERRIDE_ACTIVE, false)
-                .putBoolean(KEY_DND_CHANGED, false)
-                .apply()
-        }
+        } catch (e: Exception) { Log.w(TAG, "Stale audio state could not be restored", e) }
+        finally { prefs.edit().putBoolean(KEY_OVERRIDE_ACTIVE, false).putBoolean(KEY_DND_CHANGED, false).apply() }
     }
 
     private fun persistOverrideState(active: Boolean, alarm: Int, dnd: Int, changedDnd: Boolean) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putBoolean(KEY_OVERRIDE_ACTIVE, active)
-            .putInt(KEY_ORIGINAL_ALARM, alarm)
-            .putInt(KEY_ORIGINAL_DND, dnd)
-            .putBoolean(KEY_DND_CHANGED, changedDnd)
-            .apply()
+        getSharedPreferences(AUDIO_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_OVERRIDE_ACTIVE, active).putInt(KEY_ORIGINAL_ALARM, alarm)
+            .putInt(KEY_ORIGINAL_DND, dnd).putBoolean(KEY_DND_CHANGED, changedDnd).apply()
     }
 
     private fun createChannels() {
         if (Build.VERSION.SDK_INT < 26) return
-        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.service_channel_name), NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.service_channel_name), NotificationManager.IMPORTANCE_MIN).apply {
+            setSound(null, null); enableVibration(false); setShowBadge(false); description = "Тихое системное уведомление о работе MyPriority"
+        }
         notifications.createNotificationChannel(channel)
     }
 
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setSmallIcon(R.drawable.ic_stat_mypriority)
             .setContentTitle(getString(R.string.service_notification_title))
             .setContentText(getString(R.string.service_notification_text))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setSilent(true).setOngoing(true).setOnlyAlertOnce(true).build()
 
     override fun onDestroy() {
         restoreAudio()
         try { unregisterReceiver(phoneReceiver) } catch (_: Exception) { }
-        getSharedPreferences("mypriority_local", MODE_PRIVATE).edit().putBoolean("monitoring_enabled", false).apply()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
         super.onDestroy()
     }
 
@@ -188,11 +163,14 @@ class CallMonitorService : Service() {
         const val ACTION_RINGING = "com.mypriority.app.action.RINGING"
         const val ACTION_IDLE = "com.mypriority.app.action.IDLE"
         const val ACTION_OFFHOOK = "com.mypriority.app.action.OFFHOOK"
+        const val ACTION_STOP = "com.mypriority.app.action.STOP"
         const val EXTRA_NUMBER = "incoming_number"
         private const val TAG = "MyPriorityCall"
         private const val CHANNEL_ID = "mypriority_monitor"
         private const val NOTIFICATION_ID = 4101
-        private const val PREFS = "mypriority_audio_state"
+        private const val PREFS = "mypriority_local"
+        private const val KEY_ENABLED = "monitoring_enabled"
+        private const val AUDIO_PREFS = "mypriority_audio_state"
         private const val KEY_OVERRIDE_ACTIVE = "override_active"
         private const val KEY_ORIGINAL_ALARM = "original_alarm_volume"
         private const val KEY_ORIGINAL_DND = "original_dnd_filter"
