@@ -52,7 +52,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::root.isInitialized) syncControls()
+        if (::root.isInitialized) {
+            syncControls()
+            TelegramClientManager.get(this).startIfConfigured()
+        }
     }
 
     private fun buildScreen() {
