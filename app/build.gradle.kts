@@ -25,5 +25,8 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("io.github.tdlib-android:core:0.1.6")
+    implementation("io.github.tdlib-android:ktx:0.1.6")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     testImplementation("junit:junit:4.13.2")
 }
