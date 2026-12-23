@@ -26,6 +26,7 @@ class CallMonitorService : Service() {
     private var overriding = false
     private var originalAlarmVolume = 0
     private var originalDndFilter = NotificationManager.INTERRUPTION_FILTER_ALL
+    private var dndChanged = false
 
     private val phoneReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -74,14 +75,15 @@ class CallMonitorService : Service() {
     private fun startPriorityAlert() {
         try {
             originalAlarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            originalDndFilter = notifications.currentInterruptionFilter
-            persistOverrideState(true, originalAlarmVolume, originalDndFilter)
+            dndChanged = notifications.isNotificationPolicyAccessGranted
+            originalDndFilter = if (dndChanged) notifications.currentInterruptionFilter else NotificationManager.INTERRUPTION_FILTER_ALL
+            persistOverrideState(true, originalAlarmVolume, originalDndFilter, dndChanged)
 
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             val target = (max * DEFAULT_ALERT_VOLUME_PERCENT / 100).coerceIn(1, max)
             audio.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
 
-            if (notifications.isNotificationPolicyAccessGranted) {
+            if (dndChanged) {
                 notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             }
 
@@ -113,14 +115,15 @@ class CallMonitorService : Service() {
             ringtone?.let { if (it.isPlaying) it.stop() }
             ringtone = null
             audio.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
-            if (notifications.isNotificationPolicyAccessGranted) {
+            if (dndChanged && notifications.isNotificationPolicyAccessGranted) {
                 notifications.setInterruptionFilter(originalDndFilter)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Could not fully restore audio state", e)
         } finally {
             overriding = false
-            persistOverrideState(false, 0, NotificationManager.INTERRUPTION_FILTER_ALL)
+            dndChanged = false
+            persistOverrideState(false, 0, NotificationManager.INTERRUPTION_FILTER_ALL, false)
         }
     }
 
@@ -129,7 +132,7 @@ class CallMonitorService : Service() {
         if (!prefs.getBoolean(KEY_OVERRIDE_ACTIVE, false)) return
         try {
             audio.setStreamVolume(AudioManager.STREAM_ALARM, prefs.getInt(KEY_ORIGINAL_ALARM, 0), 0)
-            if (notifications.isNotificationPolicyAccessGranted) {
+            if (prefs.getBoolean(KEY_DND_CHANGED, false) && notifications.isNotificationPolicyAccessGranted) {
                 notifications.setInterruptionFilter(prefs.getInt(KEY_ORIGINAL_DND, NotificationManager.INTERRUPTION_FILTER_ALL))
             }
         } catch (e: Exception) {
@@ -139,11 +142,12 @@ class CallMonitorService : Service() {
         }
     }
 
-    private fun persistOverrideState(active: Boolean, alarm: Int, dnd: Int) {
+    private fun persistOverrideState(active: Boolean, alarm: Int, dnd: Int, changedDnd: Boolean) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_OVERRIDE_ACTIVE, active)
             .putInt(KEY_ORIGINAL_ALARM, alarm)
             .putInt(KEY_ORIGINAL_DND, dnd)
+            .putBoolean(KEY_DND_CHANGED, changedDnd)
             .apply()
     }
 
@@ -183,6 +187,7 @@ class CallMonitorService : Service() {
         private const val KEY_OVERRIDE_ACTIVE = "override_active"
         private const val KEY_ORIGINAL_ALARM = "original_alarm_volume"
         private const val KEY_ORIGINAL_DND = "original_dnd_filter"
+        private const val KEY_DND_CHANGED = "dnd_changed"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
     }
 }
