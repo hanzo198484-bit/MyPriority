@@ -67,6 +67,8 @@ class TelegramClientManager private constructor(context: Context) {
                 is TdApi.AuthorizationStateWaitPhoneNumber -> setAuthState("wait_phone")
                 is TdApi.AuthorizationStateWaitCode -> setAuthState("wait_code")
                 is TdApi.AuthorizationStateWaitPassword -> setAuthState("wait_password")
+                is TdApi.AuthorizationStateWaitEmailAddress -> setAuthState("wait_email")
+                is TdApi.AuthorizationStateWaitEmailCode -> setAuthState("wait_email_code")
                 is TdApi.AuthorizationStateReady -> {
                     setAuthState("ready")
                     syncChats(td)
@@ -168,6 +170,8 @@ class TelegramClientManager private constructor(context: Context) {
     fun submitPhone(phone: String) = sendAuth(TdApi.SetAuthenticationPhoneNumber(phone.trim(), null))
     fun submitCode(code: String) = sendAuth(TdApi.CheckAuthenticationCode(code.trim()))
     fun submitPassword(password: String) = sendAuth(TdApi.CheckAuthenticationPassword(password))
+    fun submitEmail(email: String) = sendAuth(TdApi.SetAuthenticationEmailAddress(email.trim()))
+    fun submitEmailCode(code: String) = sendAuth(TdApi.CheckAuthenticationEmailCode(TdApi.EmailAddressAuthenticationCode(code.trim())))
 
     private fun sendAuth(function: TdApi.Function<out TdApi.Object>) {
         val td = client
