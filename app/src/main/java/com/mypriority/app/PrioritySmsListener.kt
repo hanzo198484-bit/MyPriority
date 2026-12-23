@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
@@ -30,34 +31,53 @@ class PrioritySmsListener : NotificationListenerService() {
         notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // Import currently visible Telegram notifications too. This helps after the
+        // user grants Notification Access while messages are already waiting.
+        try {
+            activeNotifications?.forEach { processNotification(it, allowAlert = false) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not inspect active notifications", e)
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_ENABLED, false)) return
+        processNotification(sbn, allowAlert = true)
+    }
+
+    private fun processNotification(sbn: StatusBarNotification, allowAlert: Boolean) {
         if (sbn.isOngoing || sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+
         val isSms = sbn.packageName in SMS_PACKAGES
-        val isTelegram = sbn.packageName == TELEGRAM_PACKAGE
+        val isTelegram = sbn.packageName in TELEGRAM_PACKAGES
         if (!isSms && !isTelegram) return
+
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val extras = sbn.notification.extras ?: Bundle.EMPTY
+        val title = extractChatTitle(extras, sbn)
+        val text = extractMessageText(extras)
+
+        // Chat discovery must not depend on message preview visibility. Telegram
+        // commonly hides message text while still exposing the conversation title.
+        if (isTelegram && title.isNotBlank()) {
+            rememberTelegramChat(title)
+            Log.d(TAG, "Telegram notification: package=${sbn.packageName}, title=$title, hasText=${text.isNotBlank()}, category=${sbn.notification.category}")
+        }
+
+        // The global switch controls alerts, not discovery of Telegram conversations.
+        if (!allowAlert || !prefs.getBoolean(KEY_ENABLED, false)) return
         if (isSms && !prefs.getBoolean(KEY_SMS_ENABLED, false)) return
         if (isTelegram && !prefs.getBoolean(KEY_TELEGRAM_ENABLED, false)) return
-        val extras = sbn.notification.extras ?: return
-        val title = if (isTelegram) {
-            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        } else {
-            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        }
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-        val message = bigText.ifBlank { text }
-        if (title.isBlank() || message.isBlank()) return
+        if (title.isBlank() || text.isBlank()) return
 
         if (isTelegram) {
-            rememberTelegramChat(title)
             if (!isEnabledTelegramChat(title)) return
-        } else if (!isPrioritySender(title)) return
+        } else if (!isPrioritySender(title)) {
+            return
+        }
 
-        val fingerprint = sbn.packageName + "|" + title.lowercase() + "|" + message.trim().lowercase()
+        val fingerprint = sbn.packageName + "|" + title.lowercase() + "|" + text.trim().lowercase()
         val now = System.currentTimeMillis()
         synchronized(seen) {
             seen.entries.removeAll { now - it.value > DEDUPE_WINDOW_MS }
@@ -68,11 +88,46 @@ class PrioritySmsListener : NotificationListenerService() {
         playPriorityAlert()
     }
 
+    private fun extractChatTitle(extras: Bundle, sbn: StatusBarNotification): String {
+        val candidates = listOf(
+            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+        )
+        return candidates.firstOrNull { !it.isNullOrBlank() }?.trim()
+            ?: sbn.notification.tickerText?.toString()?.trim().orEmpty()
+    }
+
+    private fun extractMessageText(extras: Bundle): String {
+        val candidates = listOf(
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()
+        )
+        val direct = candidates.firstOrNull { !it.isNullOrBlank() }?.trim()
+        if (!direct.isNullOrBlank()) return direct
+
+        // MessagingStyle notifications can carry messages even when EXTRA_TEXT is absent.
+        if (Build.VERSION.SDK_INT >= 24) {
+            val messages = Notification.MessagingStyle.Message.getMessagesFromBundleArray(
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            )
+            return messages.lastOrNull()?.text?.toString()?.trim().orEmpty()
+        }
+        return ""
+    }
+
     private fun rememberTelegramChat(title: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         synchronized(TELEGRAM_CHAT_LOCK) {
             val chats = readStringSet(prefs.getString(KEY_KNOWN_TELEGRAM_CHATS, "[]"))
-            if (chats.add(title)) prefs.edit().putString(KEY_KNOWN_TELEGRAM_CHATS, toJson(chats)).apply()
+            if (chats.add(cleanTitle)) {
+                prefs.edit().putString(KEY_KNOWN_TELEGRAM_CHATS, toJson(chats)).apply()
+                Log.i(TAG, "Added Telegram chat to MyPriority: $cleanTitle")
+            }
         }
     }
 
@@ -121,7 +176,7 @@ class PrioritySmsListener : NotificationListenerService() {
             if (ringtone?.isPlaying == true) handler.postDelayed(restoreTask, ALERT_DURATION_MS)
             else restoreAlert()
         } catch (e: Exception) {
-            Log.e(TAG, "Could not play priority SMS alert", e)
+            Log.e(TAG, "Could not play priority message alert", e)
             restoreAlert()
         }
     }
@@ -136,7 +191,7 @@ class PrioritySmsListener : NotificationListenerService() {
                 notificationManager.setInterruptionFilter(oldDnd)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Could not restore SMS alert audio state", e)
+            Log.w(TAG, "Could not restore alert audio state", e)
         } finally {
             changedDnd = false
         }
@@ -153,7 +208,7 @@ class PrioritySmsListener : NotificationListenerService() {
     }
 
     companion object {
-        private const val TAG = "MyPrioritySms"
+        private const val TAG = "MyPriorityTelegram"
         private const val PREFS = "mypriority_local"
         private const val KEY_ENABLED = "monitoring_enabled"
         private const val KEY_SMS_ENABLED = "sms_enabled"
@@ -162,10 +217,15 @@ class PrioritySmsListener : NotificationListenerService() {
         private const val KEY_KNOWN_TELEGRAM_CHATS = "known_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
-        private const val TELEGRAM_PACKAGE = "org.telegram.messenger"
         private val TELEGRAM_CHAT_LOCK = Any()
         private const val ALERT_DURATION_MS = 2_500L
         private const val DEDUPE_WINDOW_MS = 60_000L
+        private val TELEGRAM_PACKAGES = setOf(
+            "org.telegram.messenger",
+            "org.telegram.messenger.beta",
+            "org.telegram.plus",
+            "org.thunderdog.challegram"
+        )
         private val SMS_PACKAGES = setOf(
             "com.google.android.apps.messaging",
             "com.samsung.android.messaging",
