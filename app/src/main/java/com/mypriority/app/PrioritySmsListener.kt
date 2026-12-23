@@ -70,7 +70,7 @@ class PrioritySmsListener : NotificationListenerService() {
         if (!allowAlert || !prefs.getBoolean(KEY_ENABLED, false)) return
         if (isSms && !prefs.getBoolean(KEY_SMS_ENABLED, false)) return
         if (isTelegram && !prefs.getBoolean(KEY_TELEGRAM_ENABLED, false)) return
-        if (title.isBlank() || text.isBlank()) return
+        if (title.isBlank() || (isSms && text.isBlank())) return
 
         if (isTelegram) {
             if (!isEnabledTelegramChat(title)) return
@@ -78,7 +78,11 @@ class PrioritySmsListener : NotificationListenerService() {
             return
         }
 
-        val fingerprint = sbn.packageName + "|" + title.lowercase() + "|" + text.trim().lowercase()
+        val fingerprint = if (isTelegram) {
+            sbn.packageName + "|" + sbn.key + "|" + sbn.postTime + "|" + title.lowercase()
+        } else {
+            sbn.packageName + "|" + title.lowercase() + "|" + text.trim().lowercase()
+        }
         val now = System.currentTimeMillis()
         synchronized(seen) {
             seen.entries.removeAll { now - it.value > DEDUPE_WINDOW_MS }
