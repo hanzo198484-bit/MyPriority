@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import io.github.tdlibandroid.ktx.TdClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -45,9 +46,12 @@ class TelegramClientManager private constructor(context: Context) {
                     apiHash = apiHash
                 )
                 client = td
-                td.init()
                 setAuthState("initializing")
-                td.updates.collect { update -> handleUpdate(td, update) }
+                // Subscribe before init(): the authorization-state update stream has no replay cache.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    td.updates.collect { update -> handleUpdate(td, update) }
+                }
+                td.init()
             } catch (e: Exception) {
                 Log.e(TAG, "TDLib initialization failed", e)
                 setAuthState("error: ${e.message ?: "unknown"}")
