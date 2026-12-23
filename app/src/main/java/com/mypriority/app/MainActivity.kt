@@ -137,6 +137,7 @@ class MainActivity : Activity() {
         telegram.addView(telegramSwitch)
         telegram.addView(label("Подключите свой аккаунт Telegram, чтобы MyPriority загрузил уже существующие личные чаты, группы и каналы. Авторизация проходит напрямую через Telegram, а данные сессии хранятся локально на телефоне.", 12, MUTED, false))
         telegram.addView(actionButton("Подключить Telegram") { connectTelegram() }, marginTop(10))
+        telegram.addView(actionButton("Изменить API-данные") { showTelegramCredentialsDialog() }, marginTop(8))
         telegram.addView(actionButton("Продолжить вход / синхронизировать") { continueTelegramAuth() }, marginTop(8))
         telegramStatus = label("", 12, CYAN, false).apply { setPadding(0, dp(9), 0, dp(2)) }
         telegram.addView(telegramStatus)
@@ -440,23 +441,31 @@ class MainActivity : Activity() {
 
     private fun connectTelegram() {
         val apiId = prefs.getInt(KEY_TELEGRAM_API_ID, 0)
-        val apiHash = prefs.getString(KEY_TELEGRAM_API_HASH, null).orEmpty()
-        if (apiId > 0 && apiHash.isNotBlank()) {
+        val encryptedHash = prefs.getString(KEY_TELEGRAM_API_HASH, null).orEmpty()
+        val credentialsReady = try {
+            apiId > 0 && encryptedHash.isNotBlank() && TelegramSecretStore.decrypt(encryptedHash).isNotBlank()
+        } catch (_: Exception) { false }
+
+        if (credentialsReady) {
             TelegramClientManager.get(this).startIfConfigured()
             Toast.makeText(this, "Подключаем Telegram. Затем нажмите «Продолжить вход».", Toast.LENGTH_LONG).show()
             renderTelegramChats()
-            return
+        } else {
+            showTelegramCredentialsDialog()
         }
+    }
 
+    private fun showTelegramCredentialsDialog() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
         }
-        panel.addView(label("Получите api_id и api_hash на my.telegram.org → API development tools. Эти данные относятся к приложению, а не являются кодом входа в ваш аккаунт.", 13, MUTED, false))
+        panel.addView(label("Получите api_id и api_hash на my.telegram.org → API development tools. Это ключи приложения, а не пароль вашего Telegram-аккаунта.", 13, MUTED, false))
         val idInput = EditText(this).apply {
             hint = "api_id"
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
+            prefs.getInt(KEY_TELEGRAM_API_ID, 0).takeIf { it > 0 }?.let { setText(it.toString()) }
         }
         val hashInput = EditText(this).apply {
             hint = "api_hash"
@@ -476,7 +485,8 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Проверьте api_id и api_hash", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id).putString(KEY_TELEGRAM_API_HASH, TelegramSecretStore.encrypt(hash)).apply()
+                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id)
+                    .putString(KEY_TELEGRAM_API_HASH, TelegramSecretStore.encrypt(hash)).apply()
                 TelegramClientManager.get(this).startIfConfigured()
                 renderTelegramChats()
                 Toast.makeText(this, "Данные сохранены. Подождите подключения и продолжите вход.", Toast.LENGTH_LONG).show()
