@@ -81,12 +81,14 @@ class CallMonitorService : Service() {
 
     private fun startPriorityAlert() {
         try {
+            val percent = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_ALERT_VOLUME_PERCENT, DEFAULT_ALERT_VOLUME_PERCENT).coerceIn(0, 100)
+            if (percent == 0) return
             originalAlarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             dndChanged = notifications.isNotificationPolicyAccessGranted
             originalDndFilter = if (dndChanged) notifications.currentInterruptionFilter else NotificationManager.INTERRUPTION_FILTER_ALL
             persistOverrideState(true, originalAlarmVolume, originalDndFilter, dndChanged)
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, (max * DEFAULT_ALERT_VOLUME_PERCENT / 100).coerceIn(1, max), 0)
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, (max * percent / 100).coerceIn(1, max), 0)
             if (dndChanged) notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             if (uri == null) { restoreAudio(); return }
@@ -176,6 +178,7 @@ class CallMonitorService : Service() {
         private const val KEY_ORIGINAL_DND = "original_dnd_filter"
         private const val KEY_DND_CHANGED = "dnd_changed"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
+        private const val KEY_ALERT_VOLUME_PERCENT = "priority_alert_volume_percent"
         private const val MAX_ALERT_DURATION_MS = 90_000L
     }
 }
