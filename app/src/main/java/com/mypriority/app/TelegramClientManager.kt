@@ -52,11 +52,17 @@ class TelegramClientManager private constructor(context: Context) {
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     td.updates.collect { update -> handleUpdate(td, update) }
                 }
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    td.errors.collect { error ->
+                        Log.e(TAG, "TDLib background error", error)
+                        setAuthState("error: ${error.message ?: "initialization failed"}")
+                    }
+                }
                 td.init()
             } catch (e: Exception) {
                 Log.e(TAG, "TDLib initialization failed", e)
                 setAuthState("error: ${e.message ?: "unknown"}")
-                synchronized(this@TelegramClientManager) { starting = false }
+                synchronized(this@TelegramClientManager) { client = null; starting = false }
             }
         }
     }
