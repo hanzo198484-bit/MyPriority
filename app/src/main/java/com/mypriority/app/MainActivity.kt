@@ -79,10 +79,14 @@ class MainActivity : Activity() {
 
         val permissions = card()
         permissions.addView(label("Разрешения", 18, WHITE, true))
-        permissions.addView(label("Состояние необходимых доступов", 12, MUTED, false))
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "phone_access"; setPadding(0, dp(9), 0, 0) })
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "dnd_access"; setPadding(0, dp(5), 0, 0) })
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "notification_access"; setPadding(0, dp(5), 0, 0) })
+        permissions.addView(label("Доступы устройства", 11, CYAN, true).apply {
+            setPadding(0, dp(5), 0, dp(2))
+            letterSpacing = 0.08f
+        })
+        permissions.addView(label("Проверяем, какие функции доступны MyPriority.", 12, MUTED, false))
+        permissions.addView(permissionStatusRow("phone_access"), marginTop(12))
+        permissions.addView(permissionStatusRow("dnd_access"), marginTop(7))
+        permissions.addView(permissionStatusRow("notification_access"), marginTop(7))
         permissions.addView(actionButton("Разрешения звонков и контактов") { requestPermissionsIfNeeded() }, marginTop(14))
         permissions.addView(actionButton("Настроить обход «Не беспокоить»") { openDndSettings() }, marginTop(8))
         root.addView(permissions, marginTop(14))
@@ -143,16 +147,13 @@ class MainActivity : Activity() {
             prefs.getBoolean(KEY_ENABLED, false) -> "Активен и ждёт приоритетный звонок"
             else -> "Все функции приостановлены"
         }
-        root.findViewWithTag<TextView>("phone_access")?.text =
-            (if (granted) "●" else "○") + "  Звонки и контакты"
+        updatePermissionRow("phone_access", "Звонки и контакты", granted)
         val dndGranted = Build.VERSION.SDK_INT < 23 ||
             (getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true)
-        root.findViewWithTag<TextView>("dnd_access")?.text =
-            (if (dndGranted) "●" else "○") + "  Обход «Не беспокоить»"
+        updatePermissionRow("dnd_access", "Обход «Не беспокоить»", dndGranted)
         val listeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
         val notificationGranted = listeners.contains(packageName)
-        root.findViewWithTag<TextView>("notification_access")?.text =
-            (if (notificationGranted) "●" else "○") + "  Доступ к уведомлениям для SMS"
+        updatePermissionRow("notification_access", "Уведомления для приоритетных SMS", notificationGranted)
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -259,6 +260,21 @@ class MainActivity : Activity() {
             row.addView(label(contact.number, 12, MUTED, false))
             row.addView(label("Удерживайте, чтобы удалить", 10, CYAN, false))
             contactsBox.addView(row, marginTop(7))
+        }
+    }
+
+    private fun permissionStatusRow(tagName: String) = label("", 13, WHITE, true).apply {
+        tag = tagName
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        background = rounded(CARD_INNER, 12)
+        includeFontPadding = false
+    }
+
+    private fun updatePermissionRow(tagName: String, title: String, granted: Boolean) {
+        root.findViewWithTag<TextView>(tagName)?.apply {
+            text = (if (granted) "●" else "○") + "   " + title +
+                if (granted) "  ·  доступ есть" else "  ·  не настроено"
+            setTextColor(if (granted) CYAN else MUTED)
         }
     }
 
