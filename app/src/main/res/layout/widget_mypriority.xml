@@ -4,24 +4,29 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:padding="14dp"
+    android:gravity="center"
+    android:padding="10dp"
     android:background="@drawable/widget_background">
+
     <TextView
         android:id="@+id/widget_state"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="MyPriority"
+        android:gravity="center"
+        android:text="MyPriority активен"
         android:textColor="#EFF5FA"
-        android:textSize="15sp"
+        android:textSize="14sp"
         android:textStyle="bold" />
-    <Button
+
+    <TextView
         android:id="@+id/widget_toggle"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
         android:layout_marginTop="8dp"
-        android:text="ВКЛЮЧИТЬ"
-        android:textColor="#42D9E8"
-        android:textSize="12sp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="⏻"
+        android:textColor="#55E2EC"
+        android:textSize="31sp"
         android:background="@drawable/widget_button_background" />
 </LinearLayout>
