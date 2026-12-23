@@ -135,7 +135,7 @@ class MainActivity : Activity() {
             }
         }
         telegram.addView(telegramSwitch)
-        telegram.addView(label("Подключите свой аккаунт Telegram: введите номер телефона и код подтверждения. Настройка API уже встроена в приложение. Сессия хранится локально на телефоне.", 12, MUTED, false))
+        telegram.addView(label("После однократной настройки приложения разработчиком подключите свой Telegram: введите номер телефона и код подтверждения. Сессия хранится локально на телефоне.", 12, MUTED, false))
         telegram.addView(actionButton("Подключить Telegram") { connectTelegram() }, marginTop(10))
         telegram.addView(actionButton("Продолжить вход / синхронизировать") { continueTelegramAuth() }, marginTop(8))
         telegramStatus = label("", 12, CYAN, false).apply { setPadding(0, dp(9), 0, dp(2)) }
@@ -575,6 +575,8 @@ class MainActivity : Activity() {
         private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHAT_IDS = "enabled_telegram_chat_ids"
         private const val KEY_TELEGRAM_CHAT_RECORDS = "telegram_chat_records"
+        private const val KEY_TELEGRAM_API_ID = "telegram_api_id"
+        private const val KEY_TELEGRAM_API_HASH = "telegram_api_hash"
         private const val KEY_TELEGRAM_AUTH_STATE = "telegram_auth_state"
         private const val KEY_TELEGRAM_SYNC_STATUS = "telegram_sync_status"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
