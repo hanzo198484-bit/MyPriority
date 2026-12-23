@@ -438,6 +438,11 @@ class MainActivity : Activity() {
         private const val PREFS = "mypriority_local"
         private const val KEY_ENABLED = "monitoring_enabled"
         private const val KEY_SMS_ENABLED = "sms_enabled"
+        private const val KEY_TELEGRAM_ENABLED = "telegram_enabled"
+        private const val KEY_ALERT_VOLUME_PERCENT = "priority_alert_volume_percent"
+        private const val KEY_KNOWN_TELEGRAM_CHATS = "known_telegram_chats"
+        private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
+        private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
         const val ACTION_WIDGET_TOGGLE = "com.mypriority.app.action.WIDGET_TOGGLE"
         private const val REQUEST_PERMISSIONS = 100
         private const val PICK_CONTACT = 101
