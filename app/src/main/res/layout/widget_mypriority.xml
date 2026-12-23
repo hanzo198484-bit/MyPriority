@@ -15,18 +15,18 @@
         android:gravity="center"
         android:text="MyPriority активен"
         android:textColor="#EFF5FA"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:includeFontPadding="false" />
 
-    <TextView
+    <ImageView
         android:id="@+id/widget_toggle"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:text="⏻"
-        android:textColor="#55E2EC"
-        android:textSize="31sp"
-        android:background="@drawable/widget_button_background" />
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_marginTop="10dp"
+        android:padding="17dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_power"
+        android:background="@drawable/widget_button_background"
+        android:contentDescription="Включить или выключить MyPriority" />
 </LinearLayout>
