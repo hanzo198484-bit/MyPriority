@@ -132,6 +132,7 @@ class MainActivity : Activity() {
         }
         updateStatus()
         MyPriorityWidgetProvider.updateAll(this)
+        MyPriorityCompactWidgetProvider.updateAll(this)
     }
 
     private fun updateStatus() {
