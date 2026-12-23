@@ -367,6 +367,8 @@ class MainActivity : Activity() {
             "wait_phone" -> "Telegram готов. Нажмите «Продолжить вход» и введите номер телефона."
             "wait_code" -> "Ожидается код подтверждения Telegram."
             "wait_password" -> "Требуется пароль двухэтапной проверки Telegram."
+            "wait_email" -> "Telegram запросил адрес электронной почты для подтверждения."
+            "wait_email_code" -> "Ожидается код подтверждения, отправленный на электронную почту."
             "ready" -> when (syncState) {
                 "syncing" -> "Аккаунт подключён. Загружаем чаты…"
                 "synced" -> "Аккаунт подключён. Список чатов синхронизирован."
@@ -494,6 +496,12 @@ class MainActivity : Activity() {
             }
             "wait_password" -> promptTelegramInput("Пароль двухэтапной проверки", "Пароль", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
                 manager.submitPassword(it)
+            }
+            "wait_email" -> promptTelegramInput("Электронная почта Telegram", "name@example.com", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) {
+                manager.submitEmail(it)
+            }
+            "wait_email_code" -> promptTelegramInput("Код из письма Telegram", "Код подтверждения", InputType.TYPE_CLASS_NUMBER) {
+                manager.submitEmailCode(it)
             }
             "ready" -> {
                 manager.syncNow()
