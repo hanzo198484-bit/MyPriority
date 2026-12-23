@@ -476,7 +476,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Проверьте api_id и api_hash", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id).putString(KEY_TELEGRAM_API_HASH, hash).apply()
+                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id).putString(KEY_TELEGRAM_API_HASH, TelegramSecretStore.encrypt(hash)).apply()
                 TelegramClientManager.get(this).startIfConfigured()
                 renderTelegramChats()
                 Toast.makeText(this, "Данные сохранены. Подождите подключения и продолжите вход.", Toast.LENGTH_LONG).show()
