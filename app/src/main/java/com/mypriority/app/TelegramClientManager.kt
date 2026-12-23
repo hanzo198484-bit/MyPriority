@@ -3,6 +3,7 @@ package com.mypriority.app
 import android.content.Context
 import android.util.Log
 import io.github.tdlibandroid.ktx.TdClient
+import io.github.tdlibandroid.ktx.TdException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -88,24 +89,34 @@ class TelegramClientManager private constructor(context: Context) {
     private suspend fun syncChats(td: TdClient) {
         setSyncStatus("syncing")
         try {
-            val result = td.send(TdApi.GetChats(TdApi.ChatListMain(), 1000))
-            if (result is TdApi.Chats) {
-                result.chatIds.forEach { id ->
-                    val chat = td.send(TdApi.GetChat(id)) as? TdApi.Chat
-                    if (chat != null) saveChat(chat)
-                }
-            }
-            val archived = td.send(TdApi.GetChats(TdApi.ChatListArchive(), 1000))
-            if (archived is TdApi.Chats) {
-                archived.chatIds.forEach { id ->
-                    val chat = td.send(TdApi.GetChat(id)) as? TdApi.Chat
-                    if (chat != null) saveChat(chat)
-                }
-            }
+            syncChatList(td, TdApi.ChatListMain())
+            syncChatList(td, TdApi.ChatListArchive())
             setSyncStatus("synced")
         } catch (e: Exception) {
             Log.e(TAG, "Telegram chat synchronization failed", e)
             setSyncStatus("sync_error")
+        }
+    }
+
+    private suspend fun syncChatList(td: TdClient, list: TdApi.ChatList) {
+        // First persist everything already present in TDLib's local chat list.
+        val current = td.send(TdApi.GetChats(list, 1000))
+        if (current is TdApi.Chats) {
+            current.chatIds.forEach { id ->
+                val chat = td.send(TdApi.GetChat(id)) as? TdApi.Chat
+                if (chat != null) saveChat(chat)
+            }
+        }
+
+        // Then ask TDLib to page through the full list. Each loaded chat arrives
+        // through UpdateNewChat and is persisted by the update collector.
+        repeat(MAX_CHAT_LOAD_PAGES) {
+            try {
+                td.send(TdApi.LoadChats(list, CHAT_PAGE_SIZE))
+            } catch (e: TdException) {
+                if (e.code == 404) return
+                throw e
+            }
         }
     }
 
@@ -199,6 +210,8 @@ class TelegramClientManager private constructor(context: Context) {
         private const val KEY_KNOWN_TELEGRAM_CHATS = "known_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHAT_IDS = "enabled_telegram_chat_ids"
+        private const val CHAT_PAGE_SIZE = 100
+        private const val MAX_CHAT_LOAD_PAGES = 200
         private val CHAT_LOCK = Any()
         @Volatile private var instance: TelegramClientManager? = null
 
