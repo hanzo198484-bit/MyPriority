@@ -1,29 +1,36 @@
 # MyPriority
 
-Android app for priority calls and messages from selected contacts.
+Android application for priority calls and messages from selected contacts.
 
-MyPriority is being developed as a focused, privacy-first Android application. It aims to let selected people reach the user with an audible alert even when the phone is muted or Do Not Disturb is enabled, while restoring the phone's previous audio and interruption state afterward.
+## Current development state
 
-## Planned capabilities
+The repository contains the first Android application skeleton and an early priority-call prototype:
 
-- Priority contact allowlist
-- Priority incoming-call alerts
-- Priority message alerts for supported messaging apps and individual conversations where Android exposes enough information
-- Separate call and message sound/volume settings
-- Quiet schedules, profiles, and temporary pause
-- Automatic restoration of the previous device state
-- Local-first operation without mandatory account or cloud service
+- Independent Android application ID: `com.mypriority.app`
+- Dark graphite interface with cold cyan accents
+- Local priority-contact list
+- Incoming-call state monitoring through Android telephony broadcasts
+- Temporary alarm-stream volume increase and optional temporary DND override
+- Restoration of the previous alarm volume and DND filter after the call
+- Recovery of a persisted audio override after service restart
+- GitHub Actions build workflow and basic phone-number matching tests
 
-## Platform and limitations
+This is an engineering prototype, not a release APK. Real-device validation is still required.
 
-Android restricts access to call state, notification content, audio routing, and Do Not Disturb policy. Some features require explicit user-granted permissions and may vary by Android version, device manufacturer, and messaging app. Support for each messaging app will be verified rather than assumed.
+## Important Android limitations
 
-## Project status
+Phone-number availability in telephony broadcasts varies by Android version, permissions, carrier, and device firmware. Access to call-log data may be restricted by Android installation and distribution policies. DND override requires the user to grant Notification Policy Access in system settings. Without that access, MyPriority cannot guarantee that a priority alert will sound through every DND configuration.
 
-Initial repository created. The implementation is being based on the open-source SOS Ring project and will be substantially adapted for MyPriority.
+The current prototype is designed to validate priority-call behavior first. Message monitoring, profiles, per-contact sounds, and support for Telegram, WhatsApp, MAX, VK Messenger, and SMS are not implemented yet.
+
+## Build
+
+The project uses Gradle 8.9, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, and Android SDK 35.
+
+Run `gradle testDebugUnitTest assembleDebug`.
+
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk` (the debug variant uses the `.debug` application ID suffix).
 
 ## License and attribution
 
-The project incorporates and adapts code from [SOS Ring](https://github.com/JackRushante/SOSRing), distributed under GNU GPL version 3 or later. The applicable GPL notices and source-code obligations will be preserved for redistributed derivative code. See [LICENSE](LICENSE).
-
-MyPriority's name, visual identity, and interface assets are being developed independently.
+MyPriority incorporates and adapts code from [SOS Ring](https://github.com/JackRushante/SOSRing), distributed under GNU GPL version 3 or later. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Derivative code and redistribution must comply with GPL-3.0-or-later.
