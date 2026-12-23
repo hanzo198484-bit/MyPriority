@@ -113,7 +113,21 @@ class MainActivity : Activity() {
         val contacts = card()
         contacts.addView(label("Приоритетные контакты", 18, WHITE, true))
         contacts.addView(label("Только люди из этого списка смогут включить особый сигнал.", 13, MUTED, false))
-        contacts.addView(actionButton("+ Добавить контакт") { pickContact() }, marginTop(12))
+        val addContactPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(CARD_INNER, 14, STROKE)
+        }
+        addContactPanel.addView(label("Выберите человека из телефонной книги", 13, WHITE, true))
+        addContactPanel.addView(
+            label("Имя и номер добавятся автоматически. Повторно добавлять один номер не нужно.", 11, MUTED, false),
+            marginTop(4)
+        )
+        addContactPanel.addView(
+            actionButton("＋  Выбрать контакт") { pickContact() },
+            marginTop(10)
+        )
+        contacts.addView(addContactPanel, marginTop(12))
         contactsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contacts.addView(contactsBox, marginTop(8))
         root.addView(contacts, marginTop(14))
