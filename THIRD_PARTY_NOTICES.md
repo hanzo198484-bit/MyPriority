@@ -21,4 +21,4 @@ Telegram account synchronization uses TDLib through the community-maintained And
 - TDLib native code and Java bindings: Boost Software License 1.0
 - Kotlin wrapper: Apache License 2.0
 
-The application connects directly to Telegram using the API credentials entered by the user. MyPriority does not operate a Telegram proxy or receive Telegram account credentials on a project server.
+The application connects directly to Telegram using shared application-level API credentials injected at build time from the maintainer's GitHub Actions secrets. These credentials identify the MyPriority app and are included in the distributed APK; they are not Telegram account credentials. Each user's authorization session remains local to that user's device. MyPriority does not operate a Telegram proxy or receive Telegram account credentials on a project server.
