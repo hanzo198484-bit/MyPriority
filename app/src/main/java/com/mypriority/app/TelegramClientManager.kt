@@ -28,7 +28,13 @@ class TelegramClientManager private constructor(context: Context) {
 
     fun startIfConfigured() {
         val apiId = prefs.getInt(KEY_API_ID, 0)
-        val apiHash = prefs.getString(KEY_API_HASH, null).orEmpty()
+        val encryptedHash = prefs.getString(KEY_API_HASH, null).orEmpty()
+        val apiHash = try { if (encryptedHash.isBlank()) "" else TelegramSecretStore.decrypt(encryptedHash) }
+        catch (e: Exception) {
+            Log.e(TAG, "Could not decrypt Telegram API hash", e)
+            setAuthState("error: saved API credentials unavailable; enter them again")
+            return
+        }
         if (apiId <= 0 || apiHash.isBlank()) {
             setAuthState("not_configured")
             return
