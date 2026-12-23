@@ -2,6 +2,7 @@ package com.mypriority.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -16,7 +17,9 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.view.View
+import android.text.InputType
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -33,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var smsSwitch: Switch
     private lateinit var telegramSwitch: Switch
     private lateinit var telegramChatsBox: LinearLayout
+    private lateinit var telegramStatus: TextView
     private lateinit var volumeValue: TextView
     private val store by lazy { ContactStore(this) }
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -128,7 +132,11 @@ class MainActivity : Activity() {
             }
         }
         telegram.addView(telegramSwitch)
-        telegram.addView(label("MyPriority добавляет чаты Telegram из уведомлений, даже если текст сообщения скрыт. Выберите нужные чаты ниже: новые чаты по умолчанию не получают приоритетный сигнал.", 12, MUTED, false))
+        telegram.addView(label("Подключите свой аккаунт Telegram, чтобы MyPriority загрузил уже существующие личные чаты, группы и каналы. Авторизация проходит напрямую через Telegram, а данные сессии хранятся локально на телефоне.", 12, MUTED, false))
+        telegram.addView(actionButton("Подключить Telegram") { connectTelegram() }, marginTop(10))
+        telegram.addView(actionButton("Продолжить вход / синхронизировать") { continueTelegramAuth() }, marginTop(8))
+        telegramStatus = label("", 12, CYAN, false).apply { setPadding(0, dp(9), 0, dp(2)) }
+        telegram.addView(telegramStatus)
         telegramChatsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         telegram.addView(telegramChatsBox, marginTop(8))
         root.addView(telegram, marginTop(14))
@@ -348,34 +356,176 @@ class MainActivity : Activity() {
     private fun renderTelegramChats() {
         if (!::telegramChatsBox.isInitialized) return
         telegramChatsBox.removeAllViews()
-        val known = try {
-            val array = org.json.JSONArray(prefs.getString(KEY_KNOWN_TELEGRAM_CHATS, "[]") ?: "[]")
-            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.distinct()
-        } catch (_: Exception) { emptyList() }
-        val enabled = try {
-            val array = org.json.JSONArray(prefs.getString(KEY_ENABLED_TELEGRAM_CHATS, "[]") ?: "[]")
+        val authState = prefs.getString(KEY_TELEGRAM_AUTH_STATE, "not_configured").orEmpty()
+        val syncState = prefs.getString(KEY_TELEGRAM_SYNC_STATUS, "idle").orEmpty()
+        telegramStatus.text = when (authState) {
+            "not_configured" -> "Telegram ещё не подключён."
+            "initializing" -> "Подключаемся к Telegram…"
+            "wait_phone" -> "Telegram готов. Нажмите «Продолжить вход» и введите номер телефона."
+            "wait_code" -> "Ожидается код подтверждения Telegram."
+            "wait_password" -> "Требуется пароль двухэтапной проверки Telegram."
+            "ready" -> when (syncState) {
+                "syncing" -> "Аккаунт подключён. Загружаем чаты…"
+                "synced" -> "Аккаунт подключён. Список чатов синхронизирован."
+                "sync_error" -> "Аккаунт подключён, но синхронизация не завершилась. Повторите попытку."
+                else -> "Аккаунт Telegram подключён."
+            }
+            else -> "Состояние Telegram: $authState"
+        }
+
+        val records = mutableListOf<Pair<String, String>>()
+        try {
+            val array = org.json.JSONArray(prefs.getString(KEY_TELEGRAM_CHAT_RECORDS, "[]") ?: "[]")
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val id = item.optLong("id").toString()
+                val title = item.optString("title").trim()
+                if (id != "0" && title.isNotBlank()) records.add(id to title)
+            }
+        } catch (_: Exception) { }
+        val selected = try {
+            val array = org.json.JSONArray(prefs.getString(KEY_ENABLED_TELEGRAM_CHAT_IDS, "[]") ?: "[]")
             (0 until array.length()).map { array.optString(it) }.toMutableSet()
         } catch (_: Exception) { mutableSetOf<String>() }
-        if (known.isEmpty()) {
-            telegramChatsBox.addView(label("Пока чатов нет. Разрешите MyPriority доступ к уведомлениям и дождитесь уведомления Telegram. Уже активные уведомления тоже будут импортированы.", 12, MUTED, false))
+
+        if (records.isEmpty()) {
+            val legacy = try {
+                val array = org.json.JSONArray(prefs.getString(KEY_KNOWN_TELEGRAM_CHATS, "[]") ?: "[]")
+                (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            } catch (_: Exception) { emptyList() }
+            if (legacy.isEmpty()) {
+                telegramChatsBox.addView(label("Список чатов пока пуст. После подключения Telegram здесь появятся существующие переписки.", 12, MUTED, false))
+                return
+            }
+            legacy.distinct().sorted().forEach { chat ->
+                val enabled = readStringSet(KEY_ENABLED_TELEGRAM_CHATS)
+                telegramChatsBox.addView(Switch(this).apply {
+                    text = chat
+                    textSize = 14f
+                    setTextColor(WHITE)
+                    applySwitchStyle(this)
+                    isChecked = chat in enabled
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) enabled.add(chat) else enabled.remove(chat)
+                        writeStringSet(KEY_ENABLED_TELEGRAM_CHATS, enabled)
+                    }
+                }, marginTop(5))
+            }
             return
         }
-        known.sorted().forEach { chat ->
-            val toggle = Switch(this).apply {
-                text = chat
+
+        records.sortedBy { it.second.lowercase() }.forEach { (id, title) ->
+            telegramChatsBox.addView(Switch(this).apply {
+                text = title
                 textSize = 14f
                 setTextColor(WHITE)
                 applySwitchStyle(this)
-                isChecked = chat in enabled
+                isChecked = id in selected
                 setOnCheckedChangeListener { _, checked ->
-                    if (checked) enabled.add(chat) else enabled.remove(chat)
-                    val array = org.json.JSONArray()
-                    enabled.forEach { array.put(it) }
-                    prefs.edit().putString(KEY_ENABLED_TELEGRAM_CHATS, array.toString()).apply()
+                    if (checked) selected.add(id) else selected.remove(id)
+                    prefs.edit().putString(KEY_ENABLED_TELEGRAM_CHAT_IDS, org.json.JSONArray().apply {
+                        selected.forEach { put(it) }
+                    }.toString()).apply()
+                    val selectedTitles = records.filter { it.first in selected }.map { it.second }.toSet()
+                    writeStringSet(KEY_ENABLED_TELEGRAM_CHATS, selectedTitles)
                 }
-            }
-            telegramChatsBox.addView(toggle, marginTop(5))
+            }, marginTop(5))
         }
+    }
+
+    private fun connectTelegram() {
+        val apiId = prefs.getInt(KEY_TELEGRAM_API_ID, 0)
+        val apiHash = prefs.getString(KEY_TELEGRAM_API_HASH, null).orEmpty()
+        if (apiId > 0 && apiHash.isNotBlank()) {
+            TelegramClientManager.get(this).startIfConfigured()
+            Toast.makeText(this, "Подключаем Telegram. Затем нажмите «Продолжить вход».", Toast.LENGTH_LONG).show()
+            renderTelegramChats()
+            return
+        }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        panel.addView(label("Получите api_id и api_hash на my.telegram.org → API development tools. Эти данные относятся к приложению, а не являются кодом входа в ваш аккаунт.", 13, MUTED, false))
+        val idInput = EditText(this).apply {
+            hint = "api_id"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+        }
+        val hashInput = EditText(this).apply {
+            hint = "api_hash"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+        }
+        panel.addView(idInput, marginTop(10))
+        panel.addView(hashInput, marginTop(4))
+        AlertDialog.Builder(this)
+            .setTitle("Настройка Telegram API")
+            .setView(panel)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val id = idInput.text.toString().trim().toIntOrNull()
+                val hash = hashInput.text.toString().trim()
+                if (id == null || id <= 0 || hash.isBlank()) {
+                    Toast.makeText(this, "Проверьте api_id и api_hash", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                prefs.edit().putInt(KEY_TELEGRAM_API_ID, id).putString(KEY_TELEGRAM_API_HASH, hash).apply()
+                TelegramClientManager.get(this).startIfConfigured()
+                renderTelegramChats()
+                Toast.makeText(this, "Данные сохранены. Подождите подключения и продолжите вход.", Toast.LENGTH_LONG).show()
+            }
+            .show()
+    }
+
+    private fun continueTelegramAuth() {
+        val manager = TelegramClientManager.get(this)
+        manager.startIfConfigured()
+        when (prefs.getString(KEY_TELEGRAM_AUTH_STATE, "not_configured")) {
+            "wait_phone" -> promptTelegramInput("Номер телефона Telegram", "+7…", InputType.TYPE_CLASS_PHONE) {
+                manager.submitPhone(it)
+            }
+            "wait_code" -> promptTelegramInput("Код подтверждения", "Код из Telegram", InputType.TYPE_CLASS_NUMBER) {
+                manager.submitCode(it)
+            }
+            "wait_password" -> promptTelegramInput("Пароль двухэтапной проверки", "Пароль", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+                manager.submitPassword(it)
+            }
+            "ready" -> {
+                manager.syncNow()
+                Toast.makeText(this, "Синхронизация чатов запущена", Toast.LENGTH_SHORT).show()
+            }
+            "not_configured" -> connectTelegram()
+            else -> Toast.makeText(this, "Telegram ещё подключается. Подождите несколько секунд и повторите.", Toast.LENGTH_LONG).show()
+        }
+        renderTelegramChats()
+    }
+
+    private fun promptTelegramInput(title: String, hint: String, inputType: Int, submit: (String) -> Unit) {
+        val input = EditText(this).apply {
+            this.hint = hint
+            this.inputType = inputType
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Продолжить") { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isNotBlank()) submit(value)
+            }
+            .show()
+    }
+
+    private fun readStringSet(key: String): MutableSet<String> = try {
+        val array = org.json.JSONArray(prefs.getString(key, "[]") ?: "[]")
+        (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.toMutableSet()
+    } catch (_: Exception) { mutableSetOf() }
+
+    private fun writeStringSet(key: String, values: Set<String>) {
+        prefs.edit().putString(key, org.json.JSONArray().apply { values.forEach { put(it) } }.toString()).apply()
     }
 
     private fun permissionStatusRow(tagName: String) = label("", 13, WHITE, true).apply {
@@ -442,6 +592,12 @@ class MainActivity : Activity() {
         private const val KEY_ALERT_VOLUME_PERCENT = "priority_alert_volume_percent"
         private const val KEY_KNOWN_TELEGRAM_CHATS = "known_telegram_chats"
         private const val KEY_ENABLED_TELEGRAM_CHATS = "enabled_telegram_chats"
+        private const val KEY_ENABLED_TELEGRAM_CHAT_IDS = "enabled_telegram_chat_ids"
+        private const val KEY_TELEGRAM_CHAT_RECORDS = "telegram_chat_records"
+        private const val KEY_TELEGRAM_API_ID = "telegram_api_id"
+        private const val KEY_TELEGRAM_API_HASH = "telegram_api_hash"
+        private const val KEY_TELEGRAM_AUTH_STATE = "telegram_auth_state"
+        private const val KEY_TELEGRAM_SYNC_STATUS = "telegram_sync_status"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
         const val ACTION_WIDGET_TOGGLE = "com.mypriority.app.action.WIDGET_TOGGLE"
         private const val REQUEST_PERMISSIONS = 100
