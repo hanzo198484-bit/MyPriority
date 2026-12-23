@@ -27,13 +27,18 @@ class TelegramClientManager private constructor(context: Context) {
     @Volatile private var starting = false
 
     fun startIfConfigured() {
-        val apiId = prefs.getInt(KEY_API_ID, 0)
-        val encryptedHash = prefs.getString(KEY_API_HASH, null).orEmpty()
-        val apiHash = try { if (encryptedHash.isBlank()) "" else TelegramSecretStore.decrypt(encryptedHash) }
-        catch (e: Exception) {
-            Log.e(TAG, "Could not decrypt Telegram API hash", e)
-            setAuthState("error: saved API credentials unavailable; enter them again")
-            return
+        // Shared app credentials are injected at build time. Keep legacy local
+        // credentials as a migration fallback for already-configured installations.
+        val apiId = BuildConfig.TELEGRAM_API_ID.takeIf { it > 0 }
+            ?: prefs.getInt(KEY_API_ID, 0)
+        val apiHash = BuildConfig.TELEGRAM_API_HASH.takeIf { it.isNotBlank() } ?: run {
+            val encryptedHash = prefs.getString(KEY_API_HASH, null).orEmpty()
+            try { if (encryptedHash.isBlank()) "" else TelegramSecretStore.decrypt(encryptedHash) }
+            catch (e: Exception) {
+                Log.e(TAG, "Could not decrypt legacy Telegram API hash", e)
+                setAuthState("error: legacy Telegram credentials unavailable")
+                return
+            }
         }
         if (apiId <= 0 || apiHash.isBlank()) {
             setAuthState("not_configured")
