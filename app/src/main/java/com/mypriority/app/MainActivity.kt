@@ -50,13 +50,13 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { setBackgroundColor(BG) }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(30))
+            setPadding(dp(20), dp(24), dp(20), dp(28))
         }
         scroll.addView(root)
         setContentView(scroll)
 
         root.addView(label("MYPRIORITY", 13, CYAN, true).apply { letterSpacing = 0.18f })
-        root.addView(label("Важные люди\nвсегда дозвонятся.", 30, WHITE, true).apply {
+        root.addView(label("Важные люди\nвсегда дозвонятся.", 29, WHITE, true).apply {
             setPadding(0, dp(12), 0, dp(8))
         })
         root.addView(label("Связь с теми, кто действительно важен.", 14, MUTED, false))
@@ -74,8 +74,8 @@ class MainActivity : Activity() {
         }
         statusCard.addView(masterSwitch)
         statusCard.addView(label("Выключение полностью останавливает мониторинг и возвращает временно изменённые настройки звука.", 12, MUTED, false))
-        statusCard.addView(label("", 13, CYAN, true).apply { tag = "status"; setPadding(0, dp(10), 0, 0) })
-        root.addView(statusCard, marginTop(24))
+        statusCard.addView(label("", 13, CYAN, true).apply { tag = "status"; setPadding(0, dp(8), 0, 0) })
+        root.addView(statusCard, marginTop(22))
 
         val permissions = card()
         permissions.addView(label("Разрешения", 18, WHITE, true))
@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             letterSpacing = 0.08f
         })
         permissions.addView(label("Проверяем, какие функции доступны MyPriority.", 12, MUTED, false))
-        permissions.addView(permissionStatusRow("phone_access"), marginTop(12))
+        permissions.addView(permissionStatusRow("phone_access"), marginTop(10))
         permissions.addView(permissionStatusRow("dnd_access"), marginTop(7))
         permissions.addView(permissionStatusRow("notification_access"), marginTop(7))
         permissions.addView(actionButton("Разрешения звонков и контактов") { requestPermissionsIfNeeded() }, marginTop(14))
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(17), dp(16), dp(17))
+        setPadding(dp(18), dp(16), dp(18), dp(16))
         background = rounded(CARD, 20, STROKE)
     }
     private fun label(text: String, size: Int, color: Int, bold: Boolean) = TextView(this).apply {
