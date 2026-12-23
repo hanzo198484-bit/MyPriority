@@ -10,3 +10,15 @@ MyPriority is being developed from and incorporates code from SOS Ring:
 - Upstream revision used for the initial technical review: 4571807316056e598e22c7adb85d2777b60a9dbf
 
 Changes, additions, and independently created assets will be documented as development proceeds. Third-party dependencies and their licenses must also be audited before release.
+
+## Telegram Database Library (TDLib)
+
+Telegram account synchronization uses TDLib through the community-maintained Android distribution:
+
+- Distribution: https://github.com/AkashPriyadarshii/tdlib-android
+- Upstream library: https://github.com/tdlib/td
+- Android artifacts: `io.github.tdlib-android:core` and `io.github.tdlib-android:ktx`
+- TDLib native code and Java bindings: Boost Software License 1.0
+- Kotlin wrapper: Apache License 2.0
+
+The application connects directly to Telegram using the API credentials entered by the user. MyPriority does not operate a Telegram proxy or receive Telegram account credentials on a project server.
