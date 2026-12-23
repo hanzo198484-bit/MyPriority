@@ -33,6 +33,7 @@ class PrioritySmsListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        TelegramClientManager.get(this).startIfConfigured()
         // Import currently visible Telegram notifications too. This helps after the
         // user grants Notification Access while messages are already waiting.
         try {
