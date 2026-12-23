@@ -4,24 +4,31 @@ Android application for priority calls and messages from selected contacts.
 
 ## Current development state
 
-The repository contains the first Android application skeleton and an early priority-call prototype:
+The repository contains an Android prototype with the following implemented foundations:
 
 - Independent Android application ID: `com.mypriority.app`
+- Custom flat care-inspired launcher icon and monochrome status-bar icon
 - Dark graphite interface with cold cyan accents
 - Local priority-contact list
+- Main MyPriority ON/OFF switch; OFF stops the monitoring service
+- Boot receiver starts monitoring only when the saved master switch is ON
 - Incoming-call state monitoring through Android telephony broadcasts
 - Temporary alarm-stream volume increase and optional temporary DND override
 - Restoration of the previous alarm volume and DND filter after the call
 - Recovery of a persisted audio override after service restart
+- SMS notification listener for Google Messages, Samsung Messages and common AOSP SMS packages
+- Sender matching against saved priority contacts by phone number or exact contact name
+- Separate SMS alert with a short timeout and duplicate-notification suppression
+- Quiet, low-importance foreground-service notification using a custom monochrome icon
 - GitHub Actions build workflow and basic phone-number matching tests
 
-This is an engineering prototype, not a release APK. Real-device validation is still required.
+SMS alerts require the user to enable Android Notification Access for MyPriority and turn on the SMS switch in the app. Notification formats vary by device and SMS app; sender matching must be validated on real devices. At this stage the listener intentionally does not inspect notifications from unrelated messaging apps.
 
 ## Important Android limitations
 
 Phone-number availability in telephony broadcasts varies by Android version, permissions, carrier, and device firmware. Access to call-log data may be restricted by Android installation and distribution policies. DND override requires the user to grant Notification Policy Access in system settings. Without that access, MyPriority cannot guarantee that a priority alert will sound through every DND configuration.
 
-The current prototype is designed to validate priority-call behavior first. Message monitoring, profiles, per-contact sounds, and support for Telegram, WhatsApp, MAX, VK Messenger, and SMS are not implemented yet.
+The current SMS implementation supports common SMS notification packages. Telegram, WhatsApp, MAX, VK Messenger, per-contact profiles, schedules, widget controls, and per-contact sounds remain future work. Android requires an ongoing foreground-service notification while the call monitor runs; MyPriority keeps it silent and minimal, but the system may still show it.
 
 ## Build
 
