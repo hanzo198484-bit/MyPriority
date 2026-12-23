@@ -19,6 +19,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -30,6 +31,9 @@ class MainActivity : Activity() {
     private lateinit var contactsBox: LinearLayout
     private lateinit var masterSwitch: Switch
     private lateinit var smsSwitch: Switch
+    private lateinit var telegramSwitch: Switch
+    private lateinit var telegramChatsBox: LinearLayout
+    private lateinit var volumeValue: TextView
     private val store by lazy { ContactStore(this) }
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -110,6 +114,47 @@ class MainActivity : Activity() {
         messages.addView(actionButton("Открыть настройки уведомлений") { openNotificationAccess() }, marginTop(10))
         root.addView(messages, marginTop(14))
 
+        val telegram = card()
+        telegram.addView(label("Приоритетные сообщения Telegram", 18, WHITE, true))
+        telegramSwitch = Switch(this).apply {
+            text = "Оповещать о выбранных чатах"
+            textSize = 15f
+            setTextColor(WHITE)
+            applySwitchStyle(this)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(KEY_TELEGRAM_ENABLED, checked).apply()
+                if (checked) openNotificationAccess()
+                renderTelegramChats()
+            }
+        }
+        telegram.addView(telegramSwitch)
+        telegram.addView(label("MyPriority запоминает чаты Telegram после получения их уведомлений. Включите только нужные чаты ниже. Новые чаты сначала появятся здесь и не будут оповещаться автоматически.", 12, MUTED, false))
+        telegramChatsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        telegram.addView(telegramChatsBox, marginTop(8))
+        root.addView(telegram, marginTop(14))
+
+        val volume = card()
+        volume.addView(label("Громкость приоритетного сигнала", 18, WHITE, true))
+        volumeValue = label("70%", 22, CYAN, true).apply { setPadding(0, dp(8), 0, 0) }
+        volume.addView(volumeValue)
+        val volumeSeek = SeekBar(this).apply {
+            max = 100
+            progress = prefs.getInt(KEY_ALERT_VOLUME_PERCENT, DEFAULT_ALERT_VOLUME_PERCENT).coerceIn(0, 100)
+            progressTintList = ColorStateList.valueOf(CYAN)
+            thumbTintList = ColorStateList.valueOf(CYAN)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    volumeValue.text = "$progress%"
+                    if (fromUser) prefs.edit().putInt(KEY_ALERT_VOLUME_PERCENT, progress).apply()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        volume.addView(volumeSeek, marginTop(4))
+        volume.addView(label("Единая громкость для звонков, SMS и выбранных чатов Telegram. Применяется только на время сигнала, затем прежняя громкость телефона восстанавливается. 0% отключает звук MyPriority.", 12, MUTED, false))
+        root.addView(volume, marginTop(14))
+
         val contacts = card()
         contacts.addView(label("Приоритетные контакты", 18, WHITE, true))
         contacts.addView(label("Только люди из этого списка смогут включить особый сигнал.", 13, MUTED, false))
@@ -151,7 +196,16 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean(KEY_SMS_ENABLED, checked).apply()
             if (checked) openNotificationAccess()
         }
+        telegramSwitch.setOnCheckedChangeListener(null)
+        telegramSwitch.isChecked = prefs.getBoolean(KEY_TELEGRAM_ENABLED, false)
+        telegramSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(KEY_TELEGRAM_ENABLED, checked).apply()
+            if (checked) openNotificationAccess()
+            renderTelegramChats()
+        }
+        volumeValue.text = "${prefs.getInt(KEY_ALERT_VOLUME_PERCENT, DEFAULT_ALERT_VOLUME_PERCENT).coerceIn(0, 100)}%"
         updateStatus()
+        renderTelegramChats()
         MyPriorityWidgetProvider.updateAll(this)
     }
 
@@ -288,6 +342,39 @@ class MainActivity : Activity() {
             row.addView(label(contact.number, 12, MUTED, false), marginTop(3))
             row.addView(label("Удерживайте карточку для удаления", 10, CYAN, false), marginTop(7))
             contactsBox.addView(row, marginTop(8))
+        }
+    }
+
+    private fun renderTelegramChats() {
+        if (!::telegramChatsBox.isInitialized) return
+        telegramChatsBox.removeAllViews()
+        val known = try {
+            val array = org.json.JSONArray(prefs.getString(KEY_KNOWN_TELEGRAM_CHATS, "[]") ?: "[]")
+            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.distinct()
+        } catch (_: Exception) { emptyList() }
+        val enabled = try {
+            val array = org.json.JSONArray(prefs.getString(KEY_ENABLED_TELEGRAM_CHATS, "[]") ?: "[]")
+            (0 until array.length()).map { array.optString(it) }.toMutableSet()
+        } catch (_: Exception) { mutableSetOf<String>() }
+        if (known.isEmpty()) {
+            telegramChatsBox.addView(label("Пока чатов нет. После первого уведомления Telegram чат появится в этом списке.", 12, MUTED, false))
+            return
+        }
+        known.sorted().forEach { chat ->
+            val toggle = Switch(this).apply {
+                text = chat
+                textSize = 14f
+                setTextColor(WHITE)
+                applySwitchStyle(this)
+                isChecked = chat in enabled
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) enabled.add(chat) else enabled.remove(chat)
+                    val array = org.json.JSONArray()
+                    enabled.forEach { array.put(it) }
+                    prefs.edit().putString(KEY_ENABLED_TELEGRAM_CHATS, array.toString()).apply()
+                }
+            }
+            telegramChatsBox.addView(toggle, marginTop(5))
         }
     }
 
