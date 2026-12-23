@@ -78,9 +78,12 @@ class MainActivity : Activity() {
 
         val permissions = card()
         permissions.addView(label("Разрешения", 18, WHITE, true))
-        permissions.addView(label("Нужны доступ к состоянию звонка, контактам и специальный доступ для обхода «Не беспокоить».", 13, MUTED, false))
-        permissions.addView(actionButton("Проверить разрешения") { requestPermissionsIfNeeded() }, marginTop(14))
-        permissions.addView(actionButton("Разрешить обход «Не беспокоить»") { openDndSettings() }, marginTop(8))
+        permissions.addView(label("Состояние необходимых доступов", 12, MUTED, false))
+        permissions.addView(label("", 13, WHITE, false).apply { tag = "phone_access"; setPadding(0, dp(9), 0, 0) })
+        permissions.addView(label("", 13, WHITE, false).apply { tag = "dnd_access"; setPadding(0, dp(5), 0, 0) })
+        permissions.addView(label("", 13, WHITE, false).apply { tag = "notification_access"; setPadding(0, dp(5), 0, 0) })
+        permissions.addView(actionButton("Разрешения звонков и контактов") { requestPermissionsIfNeeded() }, marginTop(14))
+        permissions.addView(actionButton("Настроить обход «Не беспокоить»") { openDndSettings() }, marginTop(8))
         root.addView(permissions, marginTop(14))
 
         val messages = card()
@@ -139,6 +142,16 @@ class MainActivity : Activity() {
             prefs.getBoolean(KEY_ENABLED, false) -> "Активен и ждёт приоритетный звонок"
             else -> "Все функции приостановлены"
         }
+        root.findViewWithTag<TextView>("phone_access")?.text =
+            (if (granted) "●" else "○") + "  Звонки и контакты"
+        val dndGranted = Build.VERSION.SDK_INT < 23 ||
+            (getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true)
+        root.findViewWithTag<TextView>("dnd_access")?.text =
+            (if (dndGranted) "●" else "○") + "  Обход «Не беспокоить»"
+        val listeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        val notificationGranted = listeners.contains(packageName)
+        root.findViewWithTag<TextView>("notification_access")?.text =
+            (if (notificationGranted) "●" else "○") + "  Доступ к уведомлениям для SMS"
     }
 
     private fun requestPermissionsIfNeeded() {
