@@ -14,6 +14,8 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -27,6 +29,8 @@ class CallMonitorService : Service() {
     private var originalAlarmVolume = 0
     private var originalDndFilter = NotificationManager.INTERRUPTION_FILTER_ALL
     private var dndChanged = false
+    private val safetyHandler = Handler(Looper.getMainLooper())
+    private val safetyRestore = Runnable { restoreAudio() }
 
     private val phoneReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -102,7 +106,8 @@ class CallMonitorService : Service() {
                 play()
             }
             overriding = ringtone != null
-            if (!overriding) restoreAudio()
+            if (overriding) safetyHandler.postDelayed(safetyRestore, MAX_ALERT_DURATION_MS)
+            else restoreAudio()
         } catch (e: Exception) {
             Log.e(TAG, "Priority alert failed", e)
             restoreAudio()
@@ -110,6 +115,7 @@ class CallMonitorService : Service() {
     }
 
     private fun restoreAudio() {
+        safetyHandler.removeCallbacks(safetyRestore)
         if (!overriding && !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_OVERRIDE_ACTIVE, false)) return
         try {
             ringtone?.let { if (it.isPlaying) it.stop() }
@@ -138,7 +144,10 @@ class CallMonitorService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Stale audio state could not be restored", e)
         } finally {
-            prefs.edit().putBoolean(KEY_OVERRIDE_ACTIVE, false).apply()
+            prefs.edit()
+                .putBoolean(KEY_OVERRIDE_ACTIVE, false)
+                .putBoolean(KEY_DND_CHANGED, false)
+                .apply()
         }
     }
 
@@ -189,5 +198,6 @@ class CallMonitorService : Service() {
         private const val KEY_ORIGINAL_DND = "original_dnd_filter"
         private const val KEY_DND_CHANGED = "dnd_changed"
         private const val DEFAULT_ALERT_VOLUME_PERCENT = 70
+        private const val MAX_ALERT_DURATION_MS = 90_000L
     }
 }
