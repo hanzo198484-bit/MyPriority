@@ -62,6 +62,8 @@ class TelegramClientManager private constructor(context: Context) {
                     td.errors.collect { error ->
                         Log.e(TAG, "TDLib background error", error)
                         setAuthState("error: ${error.message ?: "initialization failed"}")
+                        synchronized(this@TelegramClientManager) { client = null; starting = false }
+                        td.close()
                     }
                 }
                 td.init()
