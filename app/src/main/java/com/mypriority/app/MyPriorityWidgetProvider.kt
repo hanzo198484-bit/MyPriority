@@ -25,7 +25,7 @@ class MyPriorityWidgetProvider : AppWidgetProvider() {
                 .getBoolean("monitoring_enabled", false)
             val views = RemoteViews(context.packageName, R.layout.widget_mypriority).apply {
                 setTextViewText(R.id.widget_state, if (enabled) "MyPriority активен" else "MyPriority выключен")
-                setTextViewText(R.id.widget_toggle, "⏻")
+                setImageViewResource(R.id.widget_toggle, R.drawable.ic_widget_power)
                 val intent = Intent(context, MainActivity::class.java).apply {
                     action = MainActivity.ACTION_WIDGET_TOGGLE
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
