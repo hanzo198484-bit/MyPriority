@@ -48,12 +48,14 @@ MyPriority incorporates and adapts code from [SOS Ring](https://github.com/JackR
 MyPriority can synchronize the existing Telegram chat list through TDLib instead of waiting for a notification to discover a conversation.
 
 On first use:
-1. Open the Telegram section in MyPriority and tap **Подключить Telegram**.
-2. Create an application at https://my.telegram.org and enter its `api_id` and `api_hash` in the app.
-3. Complete Telegram's phone, code, and (if enabled) two-step verification prompts.
-4. MyPriority imports chats from the main and archived lists. Choose which chats may trigger priority alerts.
+1. The developer configures the app's shared Telegram API credentials once in the repository's GitHub Actions secrets: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`.
+2. Build MyPriority. The credentials are injected into the app at build time, so family members do not need to visit my.telegram.org or enter API data.
+3. Each person taps **Подключить Telegram** and completes their own phone, code, and (if enabled) two-step verification prompts.
+4. MyPriority imports chats from the main and archived lists. Each person chooses which chats may trigger priority alerts.
 5. The notification listener keeps the TDLib session active in the background when Android keeps notification access connected; the app also resumes synchronization when opened.
 
-Telegram API credentials are entered on the device. The API hash is encrypted with Android Keystore. TDLib session files and the selected chat list remain in the app's private storage; MyPriority does not send them to a project server.
+The shared API credentials identify the MyPriority application, not a Telegram account. Each person's TDLib authorization session and selected chat list remain in that person's app-private storage. No account login codes, passwords, or session files are sent to a MyPriority project server.
+
+For maintainers: add repository secrets named `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` under **Settings → Secrets and variables → Actions**. The API hash is embedded in the distributed APK and can be extracted from it; this is a Telegram application identifier, not a substitute for a user's phone verification or 2-step password. Do not treat it as a password or use it as an account security boundary.
 
 The Telegram feature uses the community Android packaging of TDLib documented in `THIRD_PARTY_NOTICES.md`. Secret chats are not included in the synchronized cloud chat lists.
