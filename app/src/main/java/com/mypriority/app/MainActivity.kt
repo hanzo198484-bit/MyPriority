@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Color
@@ -50,13 +51,13 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { setBackgroundColor(BG) }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(30))
+            setPadding(dp(20), dp(24), dp(20), dp(28))
         }
         scroll.addView(root)
         setContentView(scroll)
 
         root.addView(label("MYPRIORITY", 13, CYAN, true).apply { letterSpacing = 0.18f })
-        root.addView(label("Важные люди\nвсегда дозвонятся.", 30, WHITE, true).apply {
+        root.addView(label("Важные люди\nвсегда дозвонятся.", 29, WHITE, true).apply {
             setPadding(0, dp(12), 0, dp(8))
         })
         root.addView(label("Связь с теми, кто действительно важен.", 14, MUTED, false))
@@ -67,6 +68,7 @@ class MainActivity : Activity() {
             text = "MyPriority включён"
             textSize = 17f
             setTextColor(WHITE)
+            applySwitchStyle(this)
             setPadding(0, dp(8), 0, dp(8))
             setOnCheckedChangeListener { _, checked ->
                 if (checked) enableMonitoring() else disableMonitoring()
@@ -74,15 +76,19 @@ class MainActivity : Activity() {
         }
         statusCard.addView(masterSwitch)
         statusCard.addView(label("Выключение полностью останавливает мониторинг и возвращает временно изменённые настройки звука.", 12, MUTED, false))
-        statusCard.addView(label("", 13, CYAN, true).apply { tag = "status"; setPadding(0, dp(10), 0, 0) })
-        root.addView(statusCard, marginTop(24))
+        statusCard.addView(label("", 13, CYAN, true).apply { tag = "status"; setPadding(0, dp(8), 0, 0) })
+        root.addView(statusCard, marginTop(22))
 
         val permissions = card()
         permissions.addView(label("Разрешения", 18, WHITE, true))
-        permissions.addView(label("Состояние необходимых доступов", 12, MUTED, false))
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "phone_access"; setPadding(0, dp(9), 0, 0) })
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "dnd_access"; setPadding(0, dp(5), 0, 0) })
-        permissions.addView(label("", 13, WHITE, false).apply { tag = "notification_access"; setPadding(0, dp(5), 0, 0) })
+        permissions.addView(label("Доступы устройства", 11, CYAN, true).apply {
+            setPadding(0, dp(5), 0, dp(2))
+            letterSpacing = 0.08f
+        })
+        permissions.addView(label("Проверяем, какие функции доступны MyPriority.", 12, MUTED, false))
+        permissions.addView(permissionStatusRow("phone_access"), marginTop(10))
+        permissions.addView(permissionStatusRow("dnd_access"), marginTop(7))
+        permissions.addView(permissionStatusRow("notification_access"), marginTop(7))
         permissions.addView(actionButton("Разрешения звонков и контактов") { requestPermissionsIfNeeded() }, marginTop(14))
         permissions.addView(actionButton("Настроить обход «Не беспокоить»") { openDndSettings() }, marginTop(8))
         root.addView(permissions, marginTop(14))
@@ -93,20 +99,35 @@ class MainActivity : Activity() {
             text = "Оповещать о сообщениях"
             textSize = 15f
             setTextColor(WHITE)
+            applySwitchStyle(this)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(KEY_SMS_ENABLED, checked).apply()
                 if (checked) openNotificationAccess()
             }
         }
         messages.addView(smsSwitch)
-        messages.addView(label("Для сообщений Android нужен отдельный доступ к уведомлениям. Начинаем с SMS-приложения телефона.", 12, MUTED, false))
-        messages.addView(actionButton("Разрешить доступ к уведомлениям") { openNotificationAccess() }, marginTop(10))
+        messages.addView(label("Для приоритетных SMS MyPriority должен получать уведомления Android. При включении переключателя откроются настройки специального доступа.", 12, MUTED, false))
+        messages.addView(actionButton("Открыть настройки уведомлений") { openNotificationAccess() }, marginTop(10))
         root.addView(messages, marginTop(14))
 
         val contacts = card()
         contacts.addView(label("Приоритетные контакты", 18, WHITE, true))
         contacts.addView(label("Только люди из этого списка смогут включить особый сигнал.", 13, MUTED, false))
-        contacts.addView(actionButton("+ Добавить контакт") { pickContact() }, marginTop(12))
+        val addContactPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(CARD_INNER, 14, STROKE)
+        }
+        addContactPanel.addView(label("Выберите человека из телефонной книги", 13, WHITE, true))
+        addContactPanel.addView(
+            label("Имя и номер добавятся автоматически. Повторно добавлять один номер не нужно.", 11, MUTED, false),
+            marginTop(4)
+        )
+        addContactPanel.addView(
+            actionButton("＋  Выбрать контакт") { pickContact() },
+            marginTop(10)
+        )
+        contacts.addView(addContactPanel, marginTop(12))
         contactsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contacts.addView(contactsBox, marginTop(8))
         root.addView(contacts, marginTop(14))
@@ -143,16 +164,13 @@ class MainActivity : Activity() {
             prefs.getBoolean(KEY_ENABLED, false) -> "Активен и ждёт приоритетный звонок"
             else -> "Все функции приостановлены"
         }
-        root.findViewWithTag<TextView>("phone_access")?.text =
-            (if (granted) "●" else "○") + "  Звонки и контакты"
+        updatePermissionRow("phone_access", "Звонки и контакты", granted)
         val dndGranted = Build.VERSION.SDK_INT < 23 ||
             (getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true)
-        root.findViewWithTag<TextView>("dnd_access")?.text =
-            (if (dndGranted) "●" else "○") + "  Обход «Не беспокоить»"
+        updatePermissionRow("dnd_access", "Обход «Не беспокоить»", dndGranted)
         val listeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
         val notificationGranted = listeners.contains(packageName)
-        root.findViewWithTag<TextView>("notification_access")?.text =
-            (if (notificationGranted) "●" else "○") + "  Доступ к уведомлениям для SMS"
+        updatePermissionRow("notification_access", "Уведомления для приоритетных SMS", notificationGranted)
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -243,12 +261,23 @@ class MainActivity : Activity() {
         if (!::contactsBox.isInitialized) return
         contactsBox.removeAllViews()
         val all = store.all()
-        if (all.isEmpty()) contactsBox.addView(label("Пока список пуст", 13, MUTED, false).apply { setPadding(0, dp(12), 0, dp(4)) })
-        else all.forEach { contact ->
+        if (all.isEmpty()) {
+            val emptyState = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(CARD_INNER, 14, STROKE)
+            }
+            emptyState.addView(label("Пока нет приоритетных контактов", 13, WHITE, true))
+            emptyState.addView(
+                label("Добавьте контакт, чтобы он мог связаться с вами даже в тихом режиме.", 11, MUTED, false),
+                marginTop(5)
+            )
+            contactsBox.addView(emptyState, marginTop(4))
+        } else all.forEach { contact ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(11), dp(12), dp(11))
-                background = rounded(CARD_INNER, 14)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = rounded(CARD_INNER, 14, STROKE)
                 setOnLongClickListener {
                     store.remove(contact.number); renderContacts()
                     Toast.makeText(this@MainActivity, "Контакт удалён", Toast.LENGTH_SHORT).show()
@@ -256,15 +285,42 @@ class MainActivity : Activity() {
                 }
             }
             row.addView(label(contact.name, 15, WHITE, true))
-            row.addView(label(contact.number, 12, MUTED, false))
-            row.addView(label("Удерживайте, чтобы удалить", 10, CYAN, false))
-            contactsBox.addView(row, marginTop(7))
+            row.addView(label(contact.number, 12, MUTED, false), marginTop(3))
+            row.addView(label("Удерживайте карточку для удаления", 10, CYAN, false), marginTop(7))
+            contactsBox.addView(row, marginTop(8))
         }
+    }
+
+    private fun permissionStatusRow(tagName: String) = label("", 13, WHITE, true).apply {
+        tag = tagName
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        background = rounded(CARD_INNER, 12)
+        includeFontPadding = false
+    }
+
+    private fun updatePermissionRow(tagName: String, title: String, granted: Boolean) {
+        root.findViewWithTag<TextView>(tagName)?.apply {
+            text = (if (granted) "●" else "○") + "   " + title +
+                if (granted) "  ·  доступ есть" else "  ·  не настроено"
+            setTextColor(if (granted) CYAN else MUTED)
+        }
+    }
+
+    private fun applySwitchStyle(control: Switch) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf()
+        )
+        control.thumbTintList = ColorStateList(states, intArrayOf(CYAN, WHITE))
+        control.trackTintList = ColorStateList(
+            states,
+            intArrayOf(Color.argb(105, 66, 217, 232), Color.argb(90, 145, 161, 177))
+        )
     }
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(17), dp(16), dp(17))
+        setPadding(dp(18), dp(16), dp(18), dp(16))
         background = rounded(CARD, 20, STROKE)
     }
     private fun label(text: String, size: Int, color: Int, bold: Boolean) = TextView(this).apply {
@@ -273,8 +329,17 @@ class MainActivity : Activity() {
         setLineSpacing(dp(2).toFloat(), 1f)
     }
     private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text; isAllCaps = false; textSize = 14f; setTextColor(WHITE)
-        background = rounded(BUTTON, 14, CYAN); setOnClickListener { action() }
+        this.text = text
+        isAllCaps = false
+        textSize = 14f
+        setTextColor(WHITE)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(14), 0, dp(14), 0)
+        gravity = android.view.Gravity.CENTER
+        includeFontPadding = false
+        background = rounded(BUTTON, 14, CYAN)
+        setOnClickListener { action() }
     }
     private fun rounded(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); stroke?.let { setStroke(dp(1), it) }
