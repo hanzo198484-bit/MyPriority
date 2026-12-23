@@ -40,9 +40,13 @@ class PrioritySmsListener : NotificationListenerService() {
         if (isSms && !prefs.getBoolean(KEY_SMS_ENABLED, false)) return
         if (isTelegram && !prefs.getBoolean(KEY_TELEGRAM_ENABLED, false)) return
         val extras = sbn.notification.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val title = if (isTelegram) {
+            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        } else {
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        }
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
         val message = bigText.ifBlank { text }
