@@ -81,7 +81,7 @@ class PrioritySmsListener : NotificationListenerService() {
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
-                if (Build.VERSION.SDK_INT >= 28) isLooping = true
+                if (Build.VERSION.SDK_INT >= 28) isLooping = false
                 play()
             }
             if (ringtone?.isPlaying == true) handler.postDelayed(restoreTask, ALERT_DURATION_MS)
@@ -124,7 +124,7 @@ class PrioritySmsListener : NotificationListenerService() {
         private const val KEY_ENABLED = "monitoring_enabled"
         private const val KEY_SMS_ENABLED = "sms_enabled"
         private const val ALERT_VOLUME_PERCENT = 65
-        private const val ALERT_DURATION_MS = 7_000L
+        private const val ALERT_DURATION_MS = 2_500L
         private const val DEDUPE_WINDOW_MS = 60_000L
         private val SMS_PACKAGES = setOf(
             "com.google.android.apps.messaging",
