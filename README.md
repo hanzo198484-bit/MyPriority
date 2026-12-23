@@ -41,3 +41,19 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk` (the de
 ## License and attribution
 
 MyPriority incorporates and adapts code from [SOS Ring](https://github.com/JackRushante/SOSRing), distributed under GNU GPL version 3 or later. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Derivative code and redistribution must comply with GPL-3.0-or-later.
+
+
+## Telegram account synchronization
+
+MyPriority can synchronize the existing Telegram chat list through TDLib instead of waiting for a notification to discover a conversation.
+
+On first use:
+1. Open the Telegram section in MyPriority and tap **Подключить Telegram**.
+2. Create an application at https://my.telegram.org and enter its `api_id` and `api_hash` in the app.
+3. Complete Telegram's phone, code, and (if enabled) two-step verification prompts.
+4. MyPriority imports chats from the main and archived lists. Choose which chats may trigger priority alerts.
+5. The notification listener keeps the TDLib session active in the background when Android keeps notification access connected; the app also resumes synchronization when opened.
+
+Telegram API credentials are entered on the device. The API hash is encrypted with Android Keystore. TDLib session files and the selected chat list remain in the app's private storage; MyPriority does not send them to a project server.
+
+The Telegram feature uses the community Android packaging of TDLib documented in `THIRD_PARTY_NOTICES.md`. Secret chats are not included in the synchronized cloud chat lists.
