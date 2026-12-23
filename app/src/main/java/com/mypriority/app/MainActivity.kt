@@ -110,8 +110,10 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_PERMISSIONS) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startMonitoring()
-            else Toast.makeText(this, "Без разрешений приложение не сможет распознавать звонки.", Toast.LENGTH_LONG).show()
+            val corePermissions = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)
+            val coreGranted = corePermissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+            if (coreGranted) startMonitoring()
+            else Toast.makeText(this, "Нужны разрешения на состояние звонков, журнал вызовов и контакты.", Toast.LENGTH_LONG).show()
             updateStatus()
         }
     }
