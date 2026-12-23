@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:gravity="center_vertical"
     android:padding="14dp"
-    android:background="@drawable/ic_launcher_background">
+    android:background="@drawable/widget_background">
     <TextView
         android:id="@+id/widget_state"
         android:layout_width="match_parent"
@@ -23,5 +23,5 @@
         android:text="ВКЛЮЧИТЬ"
         android:textColor="#42D9E8"
         android:textSize="12sp"
-        android:backgroundTint="#173946" />
+        android:background="@drawable/widget_button_background" />
 </LinearLayout>
